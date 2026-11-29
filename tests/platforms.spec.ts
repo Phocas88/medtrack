@@ -6,14 +6,24 @@ test('the landing page links to installation options without overflowing on a sm
   await page.goto('/');
   await page.getByRole('link', { name: 'Get the app' }).click();
   await expect(page).toHaveURL(/#platforms$/);
-  const platforms = page.getByRole('region', { name: 'Warehouse management on desktop and mobile' });
-  await expect(platforms.getByRole('listitem')).toHaveCount(4);
-  for (const logo of ['windows', 'google-play', 'app-store']) {
-    const mark = platforms.locator(`img[src="/branding/platforms/${logo}.svg"]`);
+  const platforms = page.getByRole('navigation', { name: 'Apps and downloads' });
+  await expect(platforms.getByRole('link')).toHaveCount(3);
+  for (const [label, logo, anchor] of [
+    ['Download Invexiqs for Android', 'google-play', 'android'],
+    ['Install Invexiqs on iPhone and iPad', 'app-store', 'ios'],
+    ['Download Invexiqs for Windows', 'windows', 'windows'],
+  ]) {
+    const link = platforms.getByRole('link', { name: label });
+    await expect(link).toHaveAttribute('href', '/install#' + anchor);
+    const mark = link.locator(`img[src="/branding/platforms/${logo}.svg"]`);
     await expect(mark).toBeVisible();
     await expect.poll(() => mark.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp('/install#' + anchor + '$'));
+    await expect(page.locator('#' + anchor).locator(`img[src="/branding/platforms/${logo}.svg"]`)).toBeVisible();
+    await page.goBack();
   }
-  await platforms.getByRole('link', { name: 'iOS and iPadOS installation' }).click();
+  await platforms.getByRole('link', { name: 'Install Invexiqs on iPhone and iPad' }).click();
   await expect(page).toHaveURL(/\/install#ios$/);
   const apple = page.getByRole('region', { name: 'Invexiqs WMS for iPhone and iPad' });
   await expect(apple.locator('img[src="/branding/platforms/app-store.svg"]')).toBeVisible();

@@ -62,7 +62,12 @@ export default function PurchaseOrdersPage() {
   const [poId, setPoId] = useState<string | null>(null);
 
   useEffect(() => {
-    setPoId(new URLSearchParams(window.location.search).get('po'));
+    const filters = new URLSearchParams(window.location.search);
+    setPoId(filters.get('po'));
+    const selected = filters.get('status');
+    if (selected && STATUS_OPTIONS.some(option => option.value === selected)) {
+      setStatusFilter(selected);
+    }
   }, []);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editPO, setEditPO] = useState<PurchaseOrder | null>(null);

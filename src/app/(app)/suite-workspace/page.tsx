@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { AddOnCheckout } from '@/components/suite/add-on-checkout';
 import { InvexiqsProductLogo } from '@/components/ui/invexiqs-product-logo';
 import { PageHeader } from '@/components/ui/page-header';
+import { HarborlineDemoLink } from '@/components/workspace/harborline-demo-link';
 import { addOnPriceId } from '@/lib/billing';
 import { suiteProducts } from '@/lib/product-suite';
 import { createClient } from '@/lib/supabase/server';
@@ -17,6 +18,7 @@ export default async function SuiteWorkspacePage({ searchParams }: { searchParam
   const admin = role.data === 'admin';
   return <div className="space-y-5">
     <PageHeader title="Invexiqs Suite" description="Open your warehouse workflows and optional add-ons." />
+    <HarborlineDemoLink />
     {params.checkout === 'success' && <p className="rounded-lg border bg-card p-4 text-sm" role="status">
       Stripe is confirming your subscription. Refresh this page in a moment to check access.
     </p>}

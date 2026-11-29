@@ -29,6 +29,15 @@ export default function DemoPage() {
         </Link>
         <RoleWalkthroughs />
         <section className="space-y-3 border-t pt-6">
+          <h2 className="font-semibold">Guided Harborline demo</h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Walk through sample warehouse operations and all six Invexiqs add-ons with a presenter.
+          </p>
+          <Link href="/#contact" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">
+            Request a Harborline walkthrough
+          </Link>
+        </section>
+        <section className="space-y-3 border-t pt-6">
           <h2 className="font-semibold">Try your own warehouse</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
             Register now for warehouse access when Invexiqs launches in June 2027.
