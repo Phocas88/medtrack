@@ -54,16 +54,19 @@ export default function HomePage() {
         operatingSystem: 'Web browser',
         url: publicSiteOrigin,
       }).replace(/</g, '\\u003c') }} />
-      <p className="border-b border-brand-border-gray bg-brand-warm-cream px-5 py-2 text-center text-sm font-semibold text-brand-coral-text">
-        Invexiqs launches <time dateTime="2027-06">June 2027</time>
+      <p className="border-b border-brand-border-gray bg-brand-warm-cream px-4 py-3.5 text-balance text-center text-xl font-bold leading-tight text-brand-coral-text sm:px-6 sm:py-4 sm:text-2xl">
+        Invexiqs launches <time dateTime="2027-06" className="whitespace-nowrap">June 2027</time>
       </p>
       <main id="main">
         <section className="border-b border-brand-border-gray bg-brand-deep-plum text-white [&_a:focus-visible]:outline-white">
           <div className="mx-auto grid max-w-7xl items-center gap-7 px-5 py-9 sm:py-14 lg:grid-cols-[.95fr_1.05fr] lg:gap-12 lg:px-8 lg:py-20">
             <div className="space-y-5">
-              <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-brand-lilac">
-                <span aria-hidden className="h-px w-6 bg-brand-coral" />{BRAND_TAGLINE}
-              </p>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-brand-lilac">
+                  <span aria-hidden className="h-px w-6 bg-brand-coral" />{BRAND_TAGLINE}
+                </p>
+                <p className="text-sm font-semibold text-brand-lavender">US Veteran Developed</p>
+              </div>
               <h1 className="max-w-xl text-balance text-[clamp(2.2rem,5.25vw,4.5rem)] font-bold leading-[1.02] tracking-[-0.055em]">Know what’s in stock <span className="text-brand-lilac">and where to find it.</span></h1>
               <p className="max-w-lg text-base leading-relaxed text-brand-lavender sm:text-lg">From the receiving dock to the last carton out, Invexiqs keeps your team on the same record of what arrived, where it went, and what’s ready to ship.</p>
               <div className="grid gap-3 min-[450px]:flex min-[450px]:flex-wrap">
