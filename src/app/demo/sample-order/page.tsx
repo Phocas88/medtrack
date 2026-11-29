@@ -35,7 +35,7 @@ export default function WorkspacePreview() {
       </header>
       <div className="flex flex-wrap items-center justify-between gap-x-4 border-b bg-muted/40 px-4 py-2 text-sm text-muted-foreground md:px-7">
         <span>Guided sample order</span>
-        <StartDemoButton className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline">Open the full WMS demo <ArrowUpRight size={16} aria-hidden /></StartDemoButton>
+        <StartDemoButton className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline">Explore Live Demo <ArrowUpRight size={16} aria-hidden /></StartDemoButton>
       </div>
       <main className="mx-auto max-w-[1800px]">
         <div className="flex flex-wrap items-end justify-between gap-5 px-4 pb-6 pt-8 md:px-7">

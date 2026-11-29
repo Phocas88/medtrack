@@ -140,7 +140,7 @@ test('homepage links visitors to signup and starts a warehouse demo session', as
     await route.fulfill({ status: 303, headers: { location: '/demo?notice=busy' } });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Try the warehouse demo', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Explore Live Demo', exact: true }).first().click();
   await expect(page).toHaveURL(/\/demo\?notice=busy$/);
   await expect(page.getByRole('main').getByRole('alert')).toContainText('Demo sessions are busy.');
 });

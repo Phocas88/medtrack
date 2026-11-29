@@ -1489,7 +1489,7 @@ describe('public warehouse demo sessions', () => {
     expect((await db.query('select id from scan_tasks')).rows.length).toBeGreaterThan(5);
     expect((await db.query("select po_number from supplier_purchase_history() where po_number='HBR-DEMO-PO-PARTIAL'")).rows).toHaveLength(1);
     const buyer = (await db.query<{id:string}>("select id from customers where name='Seabreeze Market (Sample)'")).rows[0].id;
-    expect((await db.query("select portal_storefront($1,'',0)->>'name' store", [buyer])).rows[0].store).toBe('Harborline Wholesale (Sample)');
+    expect((await db.query<{store:string | null}>("select portal_storefront($1,'',0)->>'name' store", [buyer])).rows[0].store).toBe('Harborline Wholesale (Sample)');
     await expect(db.query(`update tenants set settings=settings-'is_demo' where id=$1`, [a])).rejects.toThrow('Integration and billing settings require a server operation');
     const carton = (await db.query<{id:string}>(`select id from products where sku='HBR-DEMO-KRAFT'`)).rows[0].id;
     expect(carton).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);

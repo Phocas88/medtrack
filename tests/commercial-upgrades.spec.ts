@@ -55,7 +55,7 @@ test.describe("commercial upgrade boundaries", () => {
   }) => {
     await page.goto("/demo");
     await expect(
-      page.getByRole("button", { name: "Enter the warehouse demo" }),
+      page.getByRole("button", { name: "Explore Live Demo", exact: true }),
     ).toBeVisible();
     await expect(page.getByText("100%", { exact: true })).toHaveCount(0);
   });

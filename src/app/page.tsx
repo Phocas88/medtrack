@@ -68,7 +68,7 @@ export default function HomePage() {
               <p className="max-w-lg text-base leading-relaxed text-brand-lavender sm:text-lg">From the receiving dock to the last carton out, Invexiqs keeps your team on the same record of what arrived, where it went, and what’s ready to ship.</p>
               <div className="grid gap-3 min-[450px]:flex min-[450px]:flex-wrap">
                 <Link href="/auth/signup" className={primary}>Create a prelaunch account <ArrowRight aria-hidden size={18} /></Link>
-                <StartDemoButton className={secondary}><Play aria-hidden size={16} /> Try the warehouse demo</StartDemoButton>
+                <StartDemoButton className={secondary}><Play aria-hidden size={16} /> Explore Live Demo</StartDemoButton>
               </div>
               <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm">
                 <Link href="#suite" className="inline-flex items-center gap-1.5 font-semibold text-white underline underline-offset-4">Explore the add-ons <ArrowRight aria-hidden size={14} /></Link>
@@ -188,7 +188,7 @@ export default function HomePage() {
                 <p className="mt-2 text-brand-muted-gray">See how orders, inventory, receiving, and picking look in Invexiqs. These screens show a sample warehouse.</p>
               </div>
               <StartDemoButton className="inline-flex min-h-11 items-center gap-2 font-semibold text-brand-royal-plum underline underline-offset-4">
-                Try the warehouse demo <ArrowRight aria-hidden size={15} />
+                Explore Live Demo <ArrowRight aria-hidden size={15} />
               </StartDemoButton>
             </div>
             <ProductTour />

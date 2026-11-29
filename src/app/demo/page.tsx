@@ -28,7 +28,7 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
         {signedIn && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">You’re signed in. Switching to a demo will open a sample workspace in this browser.</p>}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <StartDemoButton className="brand-cta min-h-11 px-5 py-3 text-sm" switchWorkspace={signedIn}>
-            {signedIn ? "Switch to a demo workspace" : "Enter the warehouse demo →"}
+            {signedIn ? "Switch to a demo workspace" : "Explore Live Demo"}
           </StartDemoButton>
           {signedIn && <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Return to my workspace</Link>}
           <Link href="/demo/sample-order" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Try a sample order</Link>
