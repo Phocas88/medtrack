@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 
 type InstallPrompt = Event & {
-  prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }>;
+  prompt(): Promise<unknown>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 };
 
 export function InstallInvexiqs() {
@@ -23,19 +24,23 @@ export function InstallInvexiqs() {
     };
     window.addEventListener('beforeinstallprompt', handlePrompt);
     window.addEventListener('appinstalled', handleInstalled);
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      void navigator.serviceWorker.register('/invexiqs-sw.js').catch(() => undefined);
+    }
     return () => {
       window.removeEventListener('beforeinstallprompt', handlePrompt);
       window.removeEventListener('appinstalled', handleInstalled);
     };
   }, []);
 
-  if (installed) return <p role="status" className="font-semibold">Invexiqs is installed on this browser.</p>;
+  if (installed) return <p role="status" className="font-semibold text-brand-deep-plum">Invexiqs WMS is installed.</p>;
   if (!prompt) return null;
   return (
     <button type="button" className="brand-cta px-5 py-3" disabled={installing} onClick={async () => {
       setInstalling(true);
       try {
-        const result = await prompt.prompt();
+        await prompt.prompt();
+        const result = await prompt.userChoice;
         if (result.outcome === 'accepted') setInstalled(true);
       } catch {
         // The manual browser instructions remain available.
@@ -44,7 +49,7 @@ export function InstallInvexiqs() {
         setInstalling(false);
       }
     }}>
-      {installing ? 'Opening Installer…' : 'Install Invexiqs'}
+      {installing ? 'Opening Installer…' : 'Install Invexiqs WMS'}
     </button>
   );
 }

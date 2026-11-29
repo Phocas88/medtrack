@@ -255,7 +255,7 @@ export default function DocumentsPage() {
         title="Documents"
         description="Manage certificates, licenses, and compliance documents"
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Select value={filterType} onValueChange={setFilterType}>
               <SelectTrigger className="w-[200px]">
                 <SelectValue placeholder="Filter by type" />

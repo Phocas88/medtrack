@@ -1,0 +1,21 @@
+.container {
+  container: workspace-page-header / inline-size;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.875rem;
+}
+
+@container workspace-page-header (min-width: 48rem) {
+  .withActions {
+    grid-template-columns: minmax(0, 1fr) fit-content(58%);
+    gap: 1rem;
+  }
+
+  .actions {
+    justify-content: flex-end;
+  }
+}

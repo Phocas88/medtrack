@@ -387,14 +387,14 @@ export default function DscsaPage() {
         title="DSCSA Transaction History"
         description="Drug Supply Chain Security Act T3 document tracking"
         actions={
-          <div className="flex items-center gap-3">
+          <>
             <Button variant="outline" onClick={handleExport}>
               <Download className="h-4 w-4 mr-2" /> Export CSV
             </Button>
             <Button onClick={() => setDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" /> Add Document
             </Button>
-          </div>
+          </>
         }
       />
 

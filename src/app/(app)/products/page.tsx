@@ -172,7 +172,7 @@ export default function ProductsPage() {
         title="Products"
         description="Manage your product catalog"
         actions={
-          <div className="flex gap-2">
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -191,7 +191,7 @@ export default function ProductsPage() {
             >
               <Plus className="h-4 w-4 mr-2" /> Add Product
             </Button>
-          </div>
+          </>
         }
       />
 

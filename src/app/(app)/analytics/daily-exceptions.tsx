@@ -59,7 +59,7 @@ export function DailyExceptions({ tenantId }: { tenantId: string }) {
   return <section aria-labelledby="daily-exceptions-title" className="space-y-3 rounded-lg border bg-card p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 id="daily-exceptions-title" className="font-semibold">Daily Warehouse Exceptions</h2>
-      <button className="text-sm font-semibold text-primary underline" type="button" onClick={() => {
+      <button className="min-h-11 rounded-md px-2 text-sm font-semibold text-primary underline" type="button" onClick={() => {
         setState({});
         setAttempt(value => value + 1);
       }}>Refresh</button>

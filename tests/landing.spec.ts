@@ -124,7 +124,7 @@ test('visitors can explore all six add-ons from the landing page', async ({ page
   await page.getByRole('link', { name: 'Explore Manufacturing' }).click();
   await expect(page).toHaveURL(/\/suite\/manufacturing$/);
   await expect(page.getByRole('heading', { name: 'Add-on Features' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Create a prelaunch account' })).toHaveAttribute('href', '/auth/signup');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Create a prelaunch account' })).toHaveAttribute('href', '/auth/signup');
 });
 
 test('homepage links visitors to signup and the interactive order desk', async ({ page }) => {

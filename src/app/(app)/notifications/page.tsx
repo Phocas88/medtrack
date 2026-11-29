@@ -143,7 +143,7 @@ export default function NotificationsPage() {
         title="Notifications"
         description="Stay updated on inventory alerts and system events"
         actions={
-          <div className="flex items-center gap-3">
+          <>
             {unreadCount > 0 && (
               <Badge variant="destructive">{unreadCount} unread</Badge>
             )}
@@ -164,7 +164,7 @@ export default function NotificationsPage() {
               <CheckCheck className="mr-2 h-4 w-4" />
               Mark All Read
             </Button>
-          </div>
+          </>
         }
       />
 

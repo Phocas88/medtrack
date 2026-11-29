@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { previewDownloads } from "@/lib/install-platforms";
 import { getSuiteProduct } from "@/lib/product-suite";
 
 export const uuid = z.string().uuid();
@@ -51,6 +52,9 @@ export function isPublicPage(path: string): boolean {
       "/suite",
       "/tools",
       "/windows",
+      "/install",
+      "/invexiqs-sw.js",
+      ...Object.values(previewDownloads),
       "/supplier-confirmation",
       "/academy",
       "/integrations-directory",

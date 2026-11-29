@@ -1,0 +1,2 @@
+3c827211a0054780cd6c6f21a1584a81551eb81b6a04ee5ac1aa4217854f24b2  invexiqs-wms-windows-preview.exe
+41b94178cb5d108d39a70a3bfc7be9e9c0db65324f7c9796a59996b8ee8b0554  invexiqs-wms-android-preview.apk

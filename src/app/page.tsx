@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ProductTour } from './product-tour';
 import { SuiteShowcase } from '@/components/layout/suite-showcase';
+import { PlatformAccess } from '@/components/layout/platform-access';
 import { ArrowRight, Barcode, Boxes, ClipboardCheck, FileSpreadsheet, MapPin, PackageCheck, Play, Sparkles, Truck, Warehouse } from 'lucide-react';
 import { BRAND_TAGLINE, PRODUCT_NAME } from '@/lib/brand';
 import { publicSiteOrigin } from '@/lib/public-site';
@@ -70,6 +71,7 @@ export default function HomePage() {
               </div>
               <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm">
                 <Link href="#suite" className="inline-flex items-center gap-1.5 font-semibold text-white underline underline-offset-4">Explore the add-ons <ArrowRight aria-hidden size={14} /></Link>
+                <Link href="#platforms" className="font-semibold text-brand-lavender underline underline-offset-4">Get the app</Link>
                 <Link href="#contact" className="font-semibold text-brand-lavender underline underline-offset-4">Request a guided pilot</Link>
               </div>
             </div>
@@ -94,7 +96,9 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="features" className="mx-auto max-w-7xl border-t border-brand-border-gray px-5 py-14 lg:px-8 lg:py-16">
+        <PlatformAccess />
+
+        <section id="features" className="mx-auto max-w-7xl px-5 py-14 lg:px-8 lg:py-16">
           <h2 className="text-3xl font-bold tracking-tight text-brand-royal-plum">Run the warehouse from receiving to shipping</h2>
           <p className="mt-3 max-w-2xl text-brand-muted-gray">See what arrived, where it was put away, and what still needs to ship.</p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

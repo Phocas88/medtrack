@@ -26,14 +26,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { Plus, Play, Trash2, AlertTriangle } from 'lucide-react';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { toast } from 'sonner';
@@ -304,7 +296,17 @@ export default function KittingPage() {
   }
 
   const kitColumns: Column<KitWithDetails>[] = [
-    { key: 'name', label: 'Kit Name', sortable: true },
+    {
+      key: 'name',
+      label: 'Kit Name',
+      sortable: true,
+      render: (row) => (
+        <button type="button" className="min-h-11 text-left font-semibold text-primary underline underline-offset-2"
+          aria-label={`Edit kit ${row.name}`} onClick={() => openKitDialog(row)}>
+          {row.name}
+        </button>
+      ),
+    },
     {
       key: 'product',
       label: 'Product SKU',
@@ -324,15 +326,6 @@ export default function KittingPage() {
         <Badge variant={row.is_active ? 'default' : 'secondary'}>
           {row.is_active ? 'Active' : 'Inactive'}
         </Badge>
-      ),
-    },
-    {
-      key: 'actions',
-      label: '',
-      render: (row) => (
-        <Button variant="ghost" size="sm" onClick={() => openKitDialog(row)}>
-          Edit
-        </Button>
       ),
     },
   ];
@@ -368,7 +361,7 @@ export default function KittingPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 p-6">
+      <div className="min-w-0 space-y-6 lg:p-6">
         <PageHeader product="manufacturing" title="Kitting" />
         <div className="text-muted-foreground">Loading kit data...</div>
       </div>
@@ -376,21 +369,21 @@ export default function KittingPage() {
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="min-w-0 space-y-6 lg:p-6">
       <PageHeader
         product="manufacturing" title="Kitting"
         description="Manage kits and assemble products from components"
         actions={
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={openAssemblyDialog} disabled={kits.length === 0}>
+          <>
+            <Button className="min-h-11" variant="outline" onClick={openAssemblyDialog} disabled={kits.length === 0}>
               <Play className="mr-2 h-4 w-4" />
               Assemble Kit
             </Button>
-            <Button onClick={() => openKitDialog()}>
+            <Button className="min-h-11" onClick={() => openKitDialog()}>
               <Plus className="mr-2 h-4 w-4" />
               New Kit
             </Button>
-          </div>
+          </>
         }
       />
 
@@ -424,20 +417,20 @@ export default function KittingPage() {
 
       {/* Kit Dialog */}
       <Dialog open={kitDialogOpen} onOpenChange={setKitDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-2xl grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-xl">
           <DialogHeader>
             <DialogTitle>{editKit ? 'Edit' : 'New'} Kit</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>Kit Name *</Label>
-                <Input value={kitName} onChange={(e) => setKitName(e.target.value)} placeholder="Kit name" />
+                <Label htmlFor="kit-name">Kit Name *</Label>
+                <Input id="kit-name" value={kitName} onChange={(e) => setKitName(e.target.value)} placeholder="Kit name" />
               </div>
-              <div className="space-y-2">
-                <Label>Kit Product *</Label>
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="kit-product">Kit Product *</Label>
                 <Select value={kitProductId} onValueChange={setKitProductId}>
-                  <SelectTrigger>
+                  <SelectTrigger id="kit-product">
                     <SelectValue placeholder="Select product for kit" />
                   </SelectTrigger>
                   <SelectContent>
@@ -449,16 +442,16 @@ export default function KittingPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Description</Label>
-              <Input value={kitDescription} onChange={(e) => setKitDescription(e.target.value)} placeholder="Optional description" />
+              <Label htmlFor="kit-description">Description</Label>
+              <Input id="kit-description" value={kitDescription} onChange={(e) => setKitDescription(e.target.value)} placeholder="Optional description" />
             </div>
 
             <Separator />
 
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="text-base font-semibold">Components</Label>
-                <Button variant="outline" size="sm" onClick={addComponent}>
+                <Button className="min-h-11" variant="outline" size="sm" onClick={addComponent}>
                   <Plus className="mr-1 h-3 w-3" />
                   Add Component
                 </Button>
@@ -466,70 +459,62 @@ export default function KittingPage() {
               {kitComponents.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No components added yet.</p>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Product</TableHead>
-                      <TableHead className="w-[120px]">Quantity</TableHead>
-                      <TableHead className="w-[60px]"></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {kitComponents.map((comp, idx) => (
-                      <TableRow key={idx}>
-                        <TableCell>
-                          <Select value={comp.product_id} onValueChange={(v) => updateComponent(idx, 'product_id', v)}>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select product" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {products
-                                .filter((p) => p.id !== kitProductId)
-                                .map((p) => (
-                                  <SelectItem key={p.id} value={p.id}>{p.sku} - {p.name}</SelectItem>
-                                ))}
-                            </SelectContent>
-                          </Select>
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            min="1"
-                            value={comp.quantity}
-                            onChange={(e) => updateComponent(idx, 'quantity', e.target.value)}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Button variant="ghost" size="sm" onClick={() => removeComponent(idx)}>
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <div className="space-y-2">
+                  {kitComponents.map((comp, idx) => (
+                    <div key={idx} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_6rem_auto]">
+                      <div className="col-span-2 min-w-0 space-y-2 sm:col-span-1">
+                        <Label htmlFor={`kit-component-product-${idx}`}>Component Product</Label>
+                        <Select value={comp.product_id} onValueChange={(v) => updateComponent(idx, 'product_id', v)}>
+                          <SelectTrigger id={`kit-component-product-${idx}`}>
+                            <SelectValue placeholder="Select product" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {products
+                              .filter((p) => p.id !== kitProductId)
+                              .map((p) => (
+                                <SelectItem key={p.id} value={p.id}>{p.sku} - {p.name}</SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="min-w-0 space-y-2">
+                        <Label htmlFor={`kit-component-quantity-${idx}`}>Quantity</Label>
+                        <Input
+                          id={`kit-component-quantity-${idx}`}
+                          type="number"
+                          min="1"
+                          value={comp.quantity}
+                          onChange={(e) => updateComponent(idx, 'quantity', e.target.value)}
+                        />
+                      </div>
+                      <Button className="size-11" aria-label={`Remove component ${idx + 1}`} variant="ghost" size="icon" onClick={() => removeComponent(idx)}>
+                        <Trash2 aria-hidden className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setKitDialogOpen(false)}>Cancel</Button>
-            <Button onClick={saveKit} disabled={saving}>{saving ? 'Saving...' : 'Save Kit'}</Button>
+          <DialogFooter className="gap-2 sm:space-x-0">
+            <Button className="min-h-11" variant="outline" onClick={() => setKitDialogOpen(false)}>Cancel</Button>
+            <Button className="min-h-11" onClick={saveKit} disabled={saving}>{saving ? 'Saving...' : 'Save Kit'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Assembly Dialog */}
       <Dialog open={assemblyDialogOpen} onOpenChange={setAssemblyDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-2xl grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-xl">
           <DialogHeader>
             <DialogTitle>Assemble Kit</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Select Kit *</Label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="assembly-kit">Select Kit *</Label>
                 <Select value={assemblyKitId} onValueChange={setAssemblyKitId}>
-                  <SelectTrigger>
+                  <SelectTrigger id="assembly-kit">
                     <SelectValue placeholder="Select kit" />
                   </SelectTrigger>
                   <SelectContent>
@@ -540,8 +525,9 @@ export default function KittingPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Quantity *</Label>
+                <Label htmlFor="assembly-quantity">Quantity *</Label>
                 <Input
+                  id="assembly-quantity"
                   type="number"
                   min="1"
                   value={assemblyQty}
@@ -550,8 +536,9 @@ export default function KittingPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Notes</Label>
+              <Label htmlFor="assembly-notes">Notes</Label>
               <Textarea
+                id="assembly-notes"
                 value={assemblyNotes}
                 onChange={(e) => setAssemblyNotes(e.target.value)}
                 placeholder="Optional assembly notes"
@@ -563,51 +550,48 @@ export default function KittingPage() {
               <>
                 <Separator />
                 <div className="space-y-2">
-                  <Label className="text-base font-semibold">Required Components</Label>
+                  <h3 className="text-base font-semibold">Required Components</h3>
                   {checkingStock ? (
                     <p className="text-sm text-muted-foreground">Checking stock...</p>
                   ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Component</TableHead>
-                          <TableHead className="text-right">Required</TableHead>
-                          <TableHead className="text-right">Available</TableHead>
-                          <TableHead className="text-right">Status</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {componentStocks.map((cs, idx) => (
-                          <TableRow key={idx}>
-                            <TableCell>
-                              {cs.component.product
-                                ? `${cs.component.product.sku} - ${cs.component.product.name}`
-                                : '—'}
-                            </TableCell>
-                            <TableCell className="text-right">{formatNumber(cs.required)}</TableCell>
-                            <TableCell className="text-right">{formatNumber(cs.available)}</TableCell>
-                            <TableCell className="text-right">
-                              {cs.sufficient ? (
-                                <Badge variant="default">OK</Badge>
-                              ) : (
-                                <Badge variant="destructive">
-                                  <AlertTriangle className="mr-1 h-3 w-3" />
-                                  Short {formatNumber(cs.required - cs.available)}
-                                </Badge>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                    <ul className="divide-y rounded-md border">
+                      {componentStocks.map(({ component, required, available, sufficient }) => (
+                        <li key={component.id} className="grid items-start gap-2 p-3 text-sm sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-center">
+                          <p className="break-words font-medium">
+                            {component.product ? `${component.product.sku} - ${component.product.name}` : '—'}
+                          </p>
+                          <dl className="grid grid-cols-2 gap-2 tabular-nums">
+                            <div>
+                              <dt className="text-muted-foreground">Required</dt>
+                              <dd>{formatNumber(required)}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-muted-foreground">Available</dt>
+                              <dd>{formatNumber(available)}</dd>
+                            </div>
+                          </dl>
+                          <div>
+                            {sufficient ? (
+                              <Badge variant="default">In Stock</Badge>
+                            ) : (
+                              <Badge variant="destructive">
+                                <AlertTriangle aria-hidden className="mr-1 h-3 w-3" />
+                                Short {formatNumber(required - available)}
+                              </Badge>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               </>
             )}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAssemblyDialogOpen(false)}>Cancel</Button>
+          <DialogFooter className="gap-2 sm:space-x-0">
+            <Button className="min-h-11" variant="outline" onClick={() => setAssemblyDialogOpen(false)}>Cancel</Button>
             <Button
+              className="min-h-11"
               onClick={performAssembly}
               disabled={saving || !assemblyKitId || componentStocks.some((s) => !s.sufficient)}
             >
