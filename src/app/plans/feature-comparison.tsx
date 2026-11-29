@@ -1,7 +1,10 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { BRAND_ICON_PATH } from '@/lib/brand';
 import { pricingTiers } from '@/lib/public-pricing';
 
 const included = ['Included', 'Included', 'Included'] as const;
@@ -72,30 +75,29 @@ const groups = [
 
 export function FeatureComparison() {
   const [annual, setAnnual] = useState(false);
-  const [search, setSearch] = useState('');
   const [mobilePlan, setMobilePlan] = useState(0);
+  const planSelectorId = useId();
   const showPlan = (index: number) => index === mobilePlan ? 'table-cell' : 'hidden md:table-cell';
-  const query = search.trim().toLowerCase();
-  const matches = groups.map(group => ({
-    ...group,
-    rows: group.rows.filter(([feature]) => !query || `${group.name} ${feature}`.toLowerCase().includes(query)),
-  })).filter(group => group.rows.length);
   return <section aria-label="Compare Invexiqs plans" className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <fieldset className="flex gap-4 text-sm font-semibold">
-        <legend className="sr-only">Billing interval</legend>
-        <label className="flex items-center gap-2"><input type="radio" name="billing" checked={!annual} onChange={() => setAnnual(false)} />Monthly</label>
-        <label className="flex items-center gap-2"><input type="radio" name="billing" checked={annual} onChange={() => setAnnual(true)} />Annual</label>
-      </fieldset>
-      <label className="text-sm font-medium">Search features
-        <input type="search" className="ml-2 max-w-full rounded-md border border-brand-control-border px-2 py-2" value={search} onChange={event => setSearch(event.target.value)} />
-      </label>
+    <fieldset className="flex flex-wrap gap-x-5 text-sm font-semibold text-brand-deep-plum">
+      <legend className="sr-only">Billing interval</legend>
+      <label className="flex min-h-11 cursor-pointer items-center gap-2"><input className="accent-brand-royal-plum" type="radio" name="billing" checked={!annual} onChange={() => setAnnual(false)} />Monthly</label>
+      <label className="flex min-h-11 cursor-pointer items-center gap-2"><input className="accent-brand-royal-plum" type="radio" name="billing" checked={annual} onChange={() => setAnnual(true)} />Annual</label>
+    </fieldset>
+    <div className="flex items-center gap-3 md:hidden">
+      <label htmlFor={planSelectorId} className="shrink-0 text-sm font-semibold text-brand-deep-plum">Plan to view</label>
+      <Select value={String(mobilePlan)} onValueChange={value => setMobilePlan(Number(value))}>
+        <SelectTrigger id={planSelectorId} className="h-12 min-w-0 max-w-56 justify-start gap-2.5 rounded-xl border-brand-royal-plum/40 bg-brand-lavender px-3 font-semibold text-brand-deep-plum transition-colors hover:border-brand-royal-plum focus:ring-2 focus:ring-brand-royal-plum [&>svg]:ml-auto [&>svg]:shrink-0 [&>svg]:text-brand-royal-plum [&>svg]:opacity-100">
+          <Image src={BRAND_ICON_PATH} alt="" width={23} height={23} className="shrink-0" unoptimized />
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="start" className="rounded-xl border-brand-royal-plum/30 bg-brand-white text-brand-deep-plum shadow-lg">
+          {pricingTiers.map((plan, index) => <SelectItem key={plan.name} value={String(index)} className="min-h-11 cursor-pointer rounded-lg pl-3 font-semibold focus:bg-brand-lavender focus:text-brand-royal-plum data-[state=checked]:bg-brand-lavender data-[state=checked]:text-brand-royal-plum">
+            {plan.name}
+          </SelectItem>)}
+        </SelectContent>
+      </Select>
     </div>
-    <label className="flex items-center gap-3 text-sm font-semibold md:hidden">Plan to view
-      <select value={mobilePlan} onChange={event => setMobilePlan(Number(event.target.value))} className="min-h-11 rounded-md border border-brand-control-border bg-brand-white px-3">
-        {pricingTiers.map((plan, index) => <option key={plan.name} value={index}>{plan.name}</option>)}
-      </select>
-    </label>
     <div className="overflow-hidden rounded-xl border border-brand-border-gray">
       <table className="w-full table-fixed text-left text-sm">
         <thead className="bg-brand-lavender">
@@ -109,14 +111,13 @@ export function FeatureComparison() {
             </th>)}
           </tr>
         </thead>
-        {matches.map(group => <tbody key={group.name}>
+        {groups.map(group => <tbody key={group.name}>
           <tr className="bg-brand-deep-plum text-white"><th scope="rowgroup" colSpan={2} className="p-3 md:hidden">{group.name}</th><th scope="rowgroup" colSpan={4} className="hidden p-3 md:table-cell">{group.name}</th></tr>
           {group.rows.map(([name, values]) => <tr key={name} className="border-t border-brand-border-gray">
             <th scope="row" className="bg-brand-white p-3 font-medium">{name}</th>
             {values.map((value, i) => <td className={`p-3 ${showPlan(i)}`} key={pricingTiers[i].name}>{value === '—' ? <span aria-label="Not included">—</span> : value}</td>)}
           </tr>)}
         </tbody>)}
-        {!matches.length && <tbody><tr><td colSpan={2} className="p-3 md:hidden">No matching features.</td><td colSpan={4} className="hidden p-3 md:table-cell">No matching features.</td></tr></tbody>}
       </table>
     </div>
     <p className="text-sm text-brand-muted-gray">Scale includes the Growth features with more warehouse and team capacity.</p>
