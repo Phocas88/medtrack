@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { PlatformMark } from './platform-mark';
 
 const platforms = [
-  { id: 'android', label: 'Download Invexiqs for Android' },
+  { id: 'android', label: 'Install Invexiqs on Android' },
   { id: 'ios', label: 'Install Invexiqs on iPhone and iPad' },
   { id: 'windows', label: 'Download Invexiqs for Windows' },
 ] as const;

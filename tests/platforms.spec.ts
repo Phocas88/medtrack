@@ -9,7 +9,7 @@ test('the landing page links to installation options without overflowing on a sm
   const platforms = page.getByRole('navigation', { name: 'Apps and downloads' });
   await expect(platforms.getByRole('link')).toHaveCount(3);
   for (const [label, logo, anchor] of [
-    ['Download Invexiqs for Android', 'google-play', 'android'],
+    ['Install Invexiqs on Android', 'google-play', 'android'],
     ['Install Invexiqs on iPhone and iPad', 'app-store', 'ios'],
     ['Download Invexiqs for Windows', 'windows', 'windows'],
   ]) {
@@ -32,27 +32,37 @@ test('the landing page links to installation options without overflowing on a sm
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-test('the public platform downloads match their published checksums', async ({ page, request }) => {
+test('the Windows preview matches its published checksum', async ({ page, request }) => {
   await page.goto('/install');
-  const checksumsLink = page.getByRole('link', { name: 'Download checksums' });
-  const checksumResponse = await request.get((await checksumsLink.getAttribute('href'))!, { maxRedirects: 0 });
+  const checksumLink = page.getByRole('link', { name: 'Download checksum' });
+  const checksumResponse = await request.get((await checksumLink.getAttribute('href'))!, { maxRedirects: 0 });
   await expect(checksumResponse).toBeOK();
-  const checksums = await checksumResponse.text();
+  const checksum = (await checksumResponse.text()).trim();
 
-  for (const [label, signature] of [
-    ['Download Windows preview (.exe)', '4d5a'],
-    ['Download Android preview (.apk)', '504b0304'],
-  ]) {
-    const download = page.getByRole('link', { name: label });
-    await expect(download).toHaveAttribute('download', '');
-    const path = (await download.getAttribute('href'))!;
-    const response = await request.get(path, { maxRedirects: 0 });
-    await expect(response).toBeOK();
-    const contents = await response.body();
-    expect(contents.subarray(0, signature.length / 2).toString('hex')).toBe(signature);
-    const hash = createHash('sha256').update(contents).digest('hex');
-    expect(checksums).toContain(`${hash}  ${path.split('/').at(-1)}`);
-  }
+  const download = page.getByRole('link', { name: 'Download Windows preview (.exe)' });
+  await expect(download).toHaveAttribute('download', '');
+  const path = (await download.getAttribute('href'))!;
+  const response = await request.get(path, { maxRedirects: 0 });
+  await expect(response).toBeOK();
+  const contents = await response.body();
+  expect(contents.subarray(0, 2).toString('ascii')).toBe('MZ');
+  const hash = createHash('sha256').update(contents).digest('hex');
+  expect(checksum).toBe(`${hash}  ${path.split('/').at(-1)}`);
+});
+
+test('Android uses Chrome installation and old APK links open those instructions', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/install#android');
+  const android = page.getByRole('region', { name: 'Invexiqs WMS for Android' });
+  await expect(android).toContainText('Install and create shortcut');
+  await expect(android).toContainText('Add to Home screen');
+  await expect(android.getByRole('link', { name: 'Chrome installation help' })).toBeVisible();
+  await expect(android.locator('a[download]')).toHaveCount(0);
+
+  const response = await request.get('/downloads/invexiqs-wms-android-preview.apk', { maxRedirects: 0 });
+  expect(response.status()).toBe(307);
+  const destination = new URL(response.headers().location, response.url());
+  expect(destination.pathname + destination.hash).toBe('/install#android');
 });
 
 test('the installed web app gives recovery instructions when offline', async ({ context, page }) => {

@@ -9,7 +9,7 @@ import { InstallInvexiqs } from '../windows/install-invexiqs';
 
 export const metadata: Metadata = {
   title: 'Invexiqs WMS Apps and Downloads',
-  description: 'Use Invexiqs WMS in your browser or install it on Windows, Android, iPhone, and iPad. Download the Windows and Android launchers for prelaunch testing.',
+  description: 'Use Invexiqs WMS in your browser or install the web app on Windows, Android, iPhone, and iPad.',
   alternates: { canonical: '/install' },
 };
 
@@ -53,9 +53,13 @@ export default function InstallPage() {
         </section>
         <section id="android" className={card} aria-labelledby="android-title">
           <h2 id="android-title" className={platformTitle}><PlatformMark platform="android" /> Invexiqs WMS for Android</h2>
-          <p className="leading-relaxed text-brand-muted-gray">Open this page in Chrome. Use <strong>Install Invexiqs WMS</strong> when shown, or choose <strong>Add to Home screen</strong> and <strong>Install</strong> in Chrome’s menu.</p>
-          <p className="text-sm leading-relaxed text-brand-muted-gray">The Android launcher preview opens your online workspace in your browser. It supports Android 8 and later.</p>
-          <a className="brand-cta min-h-11 px-4 py-2.5 text-sm" href={previewDownloads.android} download><Download aria-hidden size={16} /> Download Android preview (.apk)</a>
+          <p className="leading-relaxed text-brand-muted-gray">Install the web app from Chrome to open your warehouse workspace from your Home Screen.</p>
+          <ol className={steps}>
+            <li>Open this page in Chrome.</li>
+            <li>Use <strong>Install Invexiqs WMS</strong> when shown. From Chrome’s menu, choose <strong>Install and create shortcut</strong> or <strong>Add to Home screen</strong>, then <strong>Install</strong>.</li>
+            <li>Open Invexiqs WMS from your Home Screen and sign in.</li>
+          </ol>
+          <p className="text-sm leading-relaxed text-brand-muted-gray">If you installed <strong>Invexiqs WMS Preview</strong>, uninstall that launcher before installing the web app.</p>
           <div><a href={installHelp.android} className={helpLink}>Chrome installation help</a></div>
         </section>
         <section id="ios" className={card} aria-labelledby="ios-title">
@@ -71,7 +75,7 @@ export default function InstallPage() {
           </div>
         </section>
       </div>
-      <p className="text-sm text-brand-muted-gray">Check the integrity of the preview launchers with the published SHA-256 checksums. <a href={previewDownloads.checksums} download className="font-semibold text-brand-royal-plum underline underline-offset-4">Download checksums</a></p>
+      <p className="text-sm text-brand-muted-gray">Check the Windows launcher preview against its published SHA-256 checksum. <a href={previewDownloads.checksums} download className="font-semibold text-brand-royal-plum underline underline-offset-4">Download checksum</a></p>
     </main>
     <PublicFooter />
   </div>;

@@ -2,6 +2,13 @@
 const nextConfig = {
   poweredByHeader: false,
   experimental: { cpus: 2 },
+  redirects: async () => [
+    {
+      source: "/downloads/invexiqs-wms-android-preview.apk",
+      destination: "/install#android",
+      permanent: false,
+    },
+  ],
   headers: async () => [
     {
       source: "/((?!shopify$).*)",

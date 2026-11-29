@@ -1,4 +1,4 @@
-"""Build the downloadable Invexiqs launchers using system or local tools."""
+"""Build the Windows download and the local Android preview."""
 
 import hashlib
 import os
@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOWNLOADS = ROOT / "public" / "downloads"
+ANDROID_PREVIEWS = ROOT / "build" / "android-preview"
 WINDOWS_NAME = "invexiqs-wms-windows-preview.exe"
 ANDROID_NAME = "invexiqs-wms-android-preview.apk"
 ICON = ROOT / "public" / "branding" / "invexiqs-192.png"
@@ -96,13 +97,18 @@ def main():
     DOWNLOADS.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="invexiqs-launchers-") as working:
         directory = Path(working)
-        files = [build_windows(directory, workspace_url), build_android(directory, workspace_url)]
-        checksums = []
-        for artifact in files:
-            data = artifact.read_bytes()
-            (DOWNLOADS / artifact.name).write_bytes(data)
-            checksums.append(f"{hashlib.sha256(data).hexdigest()}  {artifact.name}")
-        (DOWNLOADS / "invexiqs-wms-preview-sha256.txt").write_text("\n".join(checksums) + "\n")
+        windows = build_windows(directory, workspace_url)
+        android = build_android(directory, workspace_url)
+        ANDROID_PREVIEWS.mkdir(parents=True, exist_ok=True)
+        android_preview = ANDROID_PREVIEWS / android.name
+        shutil.copyfile(android, android_preview)
+
+        windows_bytes = windows.read_bytes()
+        (DOWNLOADS / windows.name).write_bytes(windows_bytes)
+        (DOWNLOADS / "invexiqs-wms-preview-sha256.txt").write_text(
+            f"{hashlib.sha256(windows_bytes).hexdigest()}  {windows.name}\n"
+        )
+        print(f"Android preview available for local review at {android_preview}")
 
 
 if __name__ == "__main__":

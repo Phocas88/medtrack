@@ -1,6 +1,5 @@
 export const previewDownloads = {
   windows: '/downloads/invexiqs-wms-windows-preview.exe',
-  android: '/downloads/invexiqs-wms-android-preview.apk',
   checksums: '/downloads/invexiqs-wms-preview-sha256.txt',
 } as const;
 
