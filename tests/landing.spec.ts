@@ -7,7 +7,7 @@ test('anonymous buyers can view the complete page and reach the pilot form', asy
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Know what’s in stock and where to find it.');
   await expect(page.locator('body')).not.toContainText(/\b(?:free trial|14.day trial|start (?:a |your )?trial)\b/i);
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(nav.getByRole('link')).toHaveText(['Contact', 'Features', 'Integrations', 'Live demo', 'Pricing', 'Sign in', 'Solutions', 'Warehouse AI']);
+  await expect(nav.getByRole('link')).toHaveText(['Contact', 'Features', 'Integrations', 'Live demo', 'Pricing', 'Products', 'Sign in', 'Solutions', 'Warehouse AI']);
   await expect(nav).toBeVisible();
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
@@ -89,6 +89,42 @@ test('visitors can follow stock through the warehouse on a phone', async ({ page
   await stages.getByRole('button', { name: 'Ship' }).click();
   await expect(page.getByText('16 left in stock')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('visitors can explore all six add-ons from the landing page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Explore the add-ons' }).click();
+  await expect(page).toHaveURL(/#suite$/);
+
+  const tabs = page.getByRole('tablist', { name: 'Invexiqs products' });
+  await expect(tabs.getByRole('tab')).toHaveCount(6);
+  const purchasing = tabs.getByRole('tab', { name: 'Purchasing' });
+  await expect(purchasing).toHaveAttribute('aria-selected', 'true');
+  await purchasing.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.getByRole('tab', { name: 'Analytics' })).toHaveAttribute('aria-selected', 'true');
+
+  for (const [name, slug, example] of [
+    ['Purchasing', 'purchasing', 'PO-1072'],
+    ['Analytics', 'analytics', 'Inventory movement by SKU'],
+    ['Commerce', 'commerce', 'Wholesale order'],
+    ['POS', 'pos', 'Trade counter checkout'],
+    ['Shipping', 'shipping', 'Freight load FL-1042'],
+    ['Manufacturing', 'manufacturing', 'Production order WO-418'],
+  ]) {
+    await tabs.getByRole('tab', { name, exact: true }).click();
+    const panel = page.getByRole('tabpanel', { name, exact: true });
+    await expect(panel).toContainText(example);
+    await expect(panel).toContainText('Sample data');
+    await expect(panel.getByRole('link', { name: 'Explore ' + name })).toHaveAttribute('href', '/suite/' + slug);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+
+  await page.getByRole('link', { name: 'Explore Manufacturing' }).click();
+  await expect(page).toHaveURL(/\/suite\/manufacturing$/);
+  await expect(page.getByRole('heading', { name: 'Add-on Features' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create a prelaunch account' })).toHaveAttribute('href', '/auth/signup');
 });
 
 test('homepage links visitors to signup and the interactive order desk', async ({ page }) => {

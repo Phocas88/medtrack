@@ -12,6 +12,7 @@ const publicNavigation = [
   ['Integrations', '/#integrations'],
   ['Live demo', '/demo'],
   ['Pricing', '/#pricing'],
+  ['Products', '/#suite'],
   ['Sign in', '/auth/login'],
   ['Solutions', '/#solutions'],
   ['Warehouse AI', '/#warehouse-ai'],

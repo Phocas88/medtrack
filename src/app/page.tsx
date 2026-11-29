@@ -4,7 +4,7 @@ import { PublicFooter } from '@/components/layout/public-footer';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ProductTour } from './product-tour';
-import { ProductSuiteGrid } from '@/components/layout/product-suite-grid';
+import { SuiteShowcase } from '@/components/layout/suite-showcase';
 import { ArrowRight, Barcode, Boxes, ClipboardCheck, FileSpreadsheet, MapPin, PackageCheck, Play, Sparkles, Truck, Warehouse } from 'lucide-react';
 import { BRAND_TAGLINE, PRODUCT_NAME } from '@/lib/brand';
 import { publicSiteOrigin } from '@/lib/public-site';
@@ -15,7 +15,7 @@ import { PublicHeader } from '@/components/layout/public-header';
 
 export const metadata: Metadata = {
   title: 'Invexiqs WMS | Warehouse management for growing distributors',
-  description: 'Set stock targets by bin and across your workspace, choose FIFO, FEFO, or LIFO picking, and fulfill orders with Invexiqs WMS. Try the demo or explore free warehouse tools.',
+  description: 'Manage stock by bin and lot with Invexiqs WMS. Explore connected Purchasing, Analytics, Commerce, POS, Shipping, and Manufacturing add-ons and try the warehouse demo.',
   alternates: { canonical: '/' },
 };
 
@@ -68,12 +68,31 @@ export default function HomePage() {
                 <Link href="/auth/signup" className={primary}>Create a prelaunch account <ArrowRight aria-hidden size={18} /></Link>
                 <Link href="/demo/workspace" className={secondary}><Play aria-hidden size={16} /> Try the warehouse demo</Link>
               </div>
-              <p className="text-sm text-brand-lavender">Try the demo without signing in, or <Link className="font-semibold text-white underline underline-offset-4" href="#contact">request a guided pilot</Link>.</p>
+              <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm">
+                <Link href="#suite" className="inline-flex items-center gap-1.5 font-semibold text-white underline underline-offset-4">Explore the add-ons <ArrowRight aria-hidden size={14} /></Link>
+                <Link href="#contact" className="font-semibold text-brand-lavender underline underline-offset-4">Request a guided pilot</Link>
+              </div>
             </div>
             <WarehouseStory />
           </div>
         </section>
 
+
+        <section id="suite" aria-labelledby="landing-suite-title" className="border-b border-brand-border-gray bg-brand-lavender bg-[radial-gradient(ellipse_at_top_right,#eedbfb_0%,transparent_62%)]">
+          <div className="mx-auto max-w-7xl space-y-6 px-5 py-12 sm:space-y-8 sm:py-14 lg:px-8 lg:py-20">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-3xl">
+                <p className="mb-3 text-sm font-bold text-brand-royal-plum">Invexiqs Product Suite</p>
+                <h2 id="landing-suite-title" className="text-balance text-3xl font-bold leading-tight tracking-tight text-brand-deep-plum sm:text-[2.65rem]">Connect the rest of your operation to the warehouse</h2>
+                <p className="mt-3 max-w-2xl text-base leading-relaxed text-brand-muted-gray">Explore six optional add-ons for launch. Each works with the same inventory, orders, and locations in Invexiqs WMS.</p>
+              </div>
+              <Link href="/suite" className="inline-flex items-center gap-2 font-semibold text-brand-royal-plum underline underline-offset-4">
+                View all add-ons <ArrowRight aria-hidden size={16} />
+              </Link>
+            </div>
+            <SuiteShowcase />
+          </div>
+        </section>
 
         <section id="features" className="mx-auto max-w-7xl border-t border-brand-border-gray px-5 py-14 lg:px-8 lg:py-16">
           <h2 className="text-3xl font-bold tracking-tight text-brand-royal-plum">Run the warehouse from receiving to shipping</h2>
@@ -113,21 +132,6 @@ export default function HomePage() {
                 ))}
               </dl>
             </div>
-          </div>
-        </section>
-
-        <section id="suite" aria-labelledby="landing-suite-title" className="border-y border-brand-border-gray bg-brand-lavender">
-          <div className="mx-auto max-w-7xl space-y-6 px-5 py-14 lg:px-8 lg:py-16">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="max-w-2xl">
-                <h2 id="landing-suite-title" className="text-3xl font-bold tracking-tight text-brand-deep-plum sm:text-4xl">Invexiqs Product Suite</h2>
-                <p className="mt-3 leading-relaxed text-brand-muted-gray">Explore the workflows included in Invexiqs WMS and the specialist tools available with each add-on at launch.</p>
-              </div>
-              <Link href="/suite" className="inline-flex items-center gap-2 font-semibold text-brand-royal-plum underline underline-offset-4">
-                View All Products <ArrowRight aria-hidden size={15} />
-              </Link>
-            </div>
-            <ProductSuiteGrid />
           </div>
         </section>
 
