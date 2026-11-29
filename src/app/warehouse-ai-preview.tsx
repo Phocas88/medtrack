@@ -29,7 +29,7 @@ export function WarehouseAiPreview() {
         <p className="break-words border-l-2 border-brand-lilac pl-3 text-xs text-brand-muted-gray"><strong>Sample records</strong><br />{example.evidence}</p>
         <p className="text-sm"><strong>Suggested next step</strong><br />{example.action}</p>
       </div>
-      <Link href="/demo/workspace" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-royal-plum underline">Try the sample warehouse <ArrowRight aria-hidden size={16} /></Link>
+      <Link href="/demo/sample-order" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-royal-plum underline">Try this sample order <ArrowRight aria-hidden size={16} /></Link>
     </div>
   </article>;
 }

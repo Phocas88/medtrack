@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { User } from "@/types/database";
+import { demoSessionExpiry } from "@/lib/demo-session";
 
 export class HttpError extends Error {
   constructor(
@@ -22,6 +23,10 @@ export async function requireUser(
     error,
   } = await supabase.auth.getUser();
   if (error || !user) throw new HttpError(401, "Sign in required");
+  const demoExpiry = demoSessionExpiry(user);
+  if (demoExpiry && Date.parse(demoExpiry) <= Date.now()) {
+    throw new HttpError(403, "The demo session has ended");
+  }
   const { data: profile, error: profileError } = await supabase
     .from("users")
     .select("*")
@@ -37,7 +42,7 @@ export async function requireUser(
     throw new HttpError(403, "Insufficient permissions");
   if (
     external &&
-    (profile.email.endsWith(".wms.local") ||
+    (demoExpiry || profile.email.endsWith(".wms.local") ||
       profile.email.endsWith("@stokora-wms.com"))
   ) {
     throw new HttpError(

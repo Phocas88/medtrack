@@ -127,7 +127,7 @@ test('visitors can explore all six add-ons from the landing page', async ({ page
   await expect(page.getByRole('main').getByRole('link', { name: 'Create a prelaunch account' })).toHaveAttribute('href', '/auth/signup');
 });
 
-test('homepage links visitors to signup and the interactive order desk', async ({ page }) => {
+test('homepage links visitors to signup and starts a warehouse demo session', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'From signup to your first receipt' })).toBeVisible();
   await page.getByRole('main').getByRole('link', { name: 'Create a prelaunch account' }).click();
@@ -135,10 +135,14 @@ test('homepage links visitors to signup and the interactive order desk', async (
   await expect(page.getByText(/scheduled to launch in June 2027/i)).toBeVisible();
   await expect(page.getByLabel(/company.*organization/i)).toBeVisible();
 
+  await page.route('**/api/demo/session', async route => {
+    expect(route.request().method()).toBe('POST');
+    await route.fulfill({ status: 303, headers: { location: '/demo?notice=busy' } });
+  });
   await page.goto('/');
-  await page.getByRole('link', { name: 'Try the warehouse demo', exact: true }).first().click();
-  await expect(page).toHaveURL(/\/demo\/workspace$/);
-  await expect(page.getByRole('heading', { name: 'Order desk' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try the warehouse demo', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/demo\?notice=busy$/);
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Demo sessions are busy.');
 });
 
 test.describe('signup submission against a mocked Auth provider', () => {
@@ -232,7 +236,7 @@ test('public resources and help work before signup', async ({ page }) => {
 
 test('warehouse demo keeps scanner, receiving, and fulfillment on sample data', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
-  await page.goto('/demo/workspace');
+  await page.goto('/demo/sample-order');
   await expect(page.locator('a[href^="/auth"], a[href="/ship"], a[href="/receive"], a[href="/scan"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Inspect SO-1046' }).click();
   const task = page.getByRole('dialog');
@@ -251,7 +255,7 @@ test('warehouse demo keeps scanner, receiving, and fulfillment on sample data', 
   await page.getByRole('button', { name: 'Review sample fulfillment' }).click();
   await task.getByRole('button', { name: 'Check shipping readiness' }).click();
   await expect(task.getByRole('status')).toContainText('has enough sample stock');
-  await expect(page).toHaveURL(/\/demo\/workspace$/);
+  await expect(page).toHaveURL(/\/demo\/sample-order$/);
 });
 
 test('AI examples and floating help remain usable on a phone', async ({ page }) => {

@@ -2,12 +2,17 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { enforceRateLimit } from "@/lib/distributed-rate-limit";
 import { HttpError } from "@/lib/server-auth";
+import { demoSessionExpiry } from "@/lib/demo-session";
 export async function requirePortalCustomer(customerId?: string) {
   const session = await createClient();
   const {
     data: { user },
   } = await session.auth.getUser();
   if (!user) throw new HttpError(401, "Sign in required");
+  const demoExpiry = demoSessionExpiry(user);
+  if (demoExpiry && Date.parse(demoExpiry) <= Date.now()) {
+    throw new HttpError(403, "The demo session has ended");
+  }
   await enforceRateLimit("portal", user.id, 120);
   let query = createServiceClient()
     .from("portal_memberships")

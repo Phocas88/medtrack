@@ -39,6 +39,7 @@ export async function POST(request: Request) {
     const body = z.object({ question: z.string().trim().min(1).max(500) }).strict()
       .safeParse(await request.json().catch(() => null));
     if (!body.success) return reply({ error: 'Enter a question of up to 500 characters.' }, 400);
+    if (session.demo) await enforceRateLimit('demo-warehouse-ai', 'all', 20);
     const key = process.env.OPENAI_API_KEY || process.env.Stokora_AI_Key;
     if (!key) return reply({ error: 'The inventory assistant is unavailable.' }, 503);
 

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ProductTour } from './product-tour';
 import { SuiteShowcase } from '@/components/layout/suite-showcase';
 import { PlatformAccess } from '@/components/layout/platform-access';
+import { StartDemoButton } from '@/components/layout/start-demo-button';
 import { ArrowRight, Barcode, Boxes, ClipboardCheck, FileSpreadsheet, MapPin, PackageCheck, Play, Sparkles, Truck, Warehouse } from 'lucide-react';
 import { BRAND_TAGLINE, PRODUCT_NAME } from '@/lib/brand';
 import { publicSiteOrigin } from '@/lib/public-site';
@@ -67,7 +68,7 @@ export default function HomePage() {
               <p className="max-w-lg text-base leading-relaxed text-brand-lavender sm:text-lg">From the receiving dock to the last carton out, Invexiqs keeps your team on the same record of what arrived, where it went, and what’s ready to ship.</p>
               <div className="grid gap-3 min-[450px]:flex min-[450px]:flex-wrap">
                 <Link href="/auth/signup" className={primary}>Create a prelaunch account <ArrowRight aria-hidden size={18} /></Link>
-                <Link href="/demo/workspace" className={secondary}><Play aria-hidden size={16} /> Try the warehouse demo</Link>
+                <StartDemoButton className={secondary}><Play aria-hidden size={16} /> Try the warehouse demo</StartDemoButton>
               </div>
               <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm">
                 <Link href="#suite" className="inline-flex items-center gap-1.5 font-semibold text-white underline underline-offset-4">Explore the add-ons <ArrowRight aria-hidden size={14} /></Link>
@@ -186,9 +187,9 @@ export default function HomePage() {
                 <h2 id="product-tour" className="text-3xl font-bold tracking-tight text-brand-deep-plum sm:text-4xl">Explore the Invexiqs Workspace</h2>
                 <p className="mt-2 text-brand-muted-gray">See how orders, inventory, receiving, and picking look in Invexiqs. These screens show a sample warehouse.</p>
               </div>
-              <Link className="inline-flex items-center gap-2 font-semibold text-brand-royal-plum underline underline-offset-4" href="/demo/workspace">
+              <StartDemoButton className="inline-flex min-h-11 items-center gap-2 font-semibold text-brand-royal-plum underline underline-offset-4">
                 Try the warehouse demo <ArrowRight aria-hidden size={15} />
-              </Link>
+              </StartDemoButton>
             </div>
             <ProductTour />
           </div>

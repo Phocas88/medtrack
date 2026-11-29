@@ -3,12 +3,13 @@
 import { AuthProvider, useAuth } from '@/components/providers/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { LogOut, User } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, LogOut, User } from 'lucide-react';
 import { WorkspaceLogo } from '@/components/ui/workspace-logo';
 import { Button } from '@/components/ui/button';
 
 function POSShell({ children }: { children: React.ReactNode }) {
-  const { user, loading, signOut } = useAuth();
+  const { user, loading, demoExpiresAt, signOut } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -33,6 +34,10 @@ function POSShell({ children }: { children: React.ReactNode }) {
       {/* Register top bar */}
       <header className="flex items-center justify-between px-4 py-2 border-b bg-brand-deep-plum text-white shrink-0">
         <div className="flex items-center gap-3">
+          {demoExpiresAt && <Link href="/suite-workspace/pos" aria-label="Back to register operations"
+            className="inline-grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white/10">
+            <ArrowLeft className="size-4" aria-hidden />
+          </Link>}
           <WorkspaceLogo product="pos" />
         </div>
         <div className="flex items-center gap-3">

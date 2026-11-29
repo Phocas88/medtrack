@@ -18,7 +18,8 @@ async function owner() { await db.exec('reset role'); }
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
-    create schema auth; create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
+    create schema auth; create table auth.users(id uuid primary key, email text,
+      raw_user_meta_data jsonb default '{}', raw_app_meta_data jsonb default '{}', email_confirmed_at timestamptz);
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     create function uuid_generate_v4() returns uuid language sql as $$select gen_random_uuid()$$;
     grant usage on schema auth,public to authenticated,service_role,anon;
@@ -1457,5 +1458,62 @@ describe('Invexiqs Suite add-ons', () => {
     expect((await db.query("select update_production_job($1,'complete',2,4) job", [job])).rows).toEqual(complete.rows);
     expect((await db.query('select quantity_on_hand,cost_at_receipt from lots where product_id=$1', [output])).rows)
       .toEqual([{ quantity_on_hand: 2, cost_at_receipt: '9.0000' }]);
+  });
+});
+
+describe('public warehouse demo sessions', () => {
+  it('provisions populated workspaces that visitors can change independently and that expire cleanly', async () => {
+    const visitorA = '10000000-0000-4000-8000-000000000095';
+    const visitorB = '10000000-0000-4000-8000-000000000096';
+    await owner();
+    for (const [id, marker] of [[visitorA, 'a'], [visitorB, 'b']]) {
+      await db.query(`insert into auth.users(id,email,raw_app_meta_data,email_confirmed_at)
+        values($1,$2,jsonb_build_object('invexiqs_demo_until',now()+interval '2 hours'),now())`,
+        [id, 'demo-' + marker.repeat(32) + '@public-demo.wms.local']);
+    }
+    await login(admin);
+    await expect(db.query('select create_demo_workspace($1)', [visitorA])).rejects.toThrow('permission denied');
+    await owner();
+    await db.exec('set role service_role');
+    await expect(db.query('select create_demo_workspace($1)', [admin])).rejects.toThrow('Expected a server-provisioned demo identity');
+    const a = (await db.query<{id:string}>('select create_demo_workspace($1) id', [visitorA])).rows[0].id;
+    const b = (await db.query<{id:string}>('select create_demo_workspace($1) id', [visitorB])).rows[0].id;
+    expect(a).not.toEqual(b);
+    expect((await db.query('select create_demo_workspace($1) id', [visitorA])).rows).toEqual([{id:a}]);
+
+    await login(visitorA);
+    expect((await db.query('select get_user_role() role')).rows).toEqual([{role:'admin'}]);
+    expect((await db.query('select product from list_suite_subscriptions() where enabled')).rows).toHaveLength(6);
+    expect((await db.query('select id from products where tenant_id in ($1,$2)', [b,tenant])).rows).toHaveLength(0);
+    expect((await db.query('select id from purchase_orders')).rows.length).toBeGreaterThan(5);
+    expect((await db.query('select id from scan_tasks')).rows.length).toBeGreaterThan(5);
+    expect((await db.query("select po_number from supplier_purchase_history() where po_number='HBR-DEMO-PO-PARTIAL'")).rows).toHaveLength(1);
+    const buyer = (await db.query<{id:string}>("select id from customers where name='Seabreeze Market (Sample)'")).rows[0].id;
+    expect((await db.query("select portal_storefront($1,'',0)->>'name' store", [buyer])).rows[0].store).toBe('Harborline Wholesale (Sample)');
+    await expect(db.query(`update tenants set settings=settings-'is_demo' where id=$1`, [a])).rejects.toThrow('Integration and billing settings require a server operation');
+    const carton = (await db.query<{id:string}>(`select id from products where sku='HBR-DEMO-KRAFT'`)).rows[0].id;
+    expect(carton).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    const dock = (await db.query<{id:string}>(`select id from locations where code='HDC'`)).rows[0].id;
+    await db.query(`select receive_inventory(gen_random_uuid(),$1::jsonb)`, [JSON.stringify({
+      product_id: carton, location_id: dock, quantity: 4, lot_number: 'VISITOR-RECEIPT', cost_at_receipt: 1.15,
+    })]);
+    expect((await db.query(`select quantity_on_hand from lots where lot_number='VISITOR-RECEIPT'`)).rows).toEqual([{quantity_on_hand:4}]);
+    await login(visitorB);
+    expect((await db.query(`select id from lots where lot_number='VISITOR-RECEIPT'`)).rows).toHaveLength(0);
+
+    await owner();
+    await db.query(`update demo_workspaces set expires_at=now()-interval '1 second' where tenant_id=$1`, [a]);
+    await db.query(`update tenant_billing set trial_ends_at=now()-interval '1 second' where tenant_id=$1`, [a]);
+    await login(visitorA);
+    expect((await db.query('select id from products')).rows).toHaveLength(0);
+    expect((await db.query('select product from list_suite_subscriptions() where enabled')).rows).toHaveLength(0);
+    await owner();
+    await db.exec('set role service_role');
+    expect((await db.query('select purge_expired_demo_workspaces(5) removed')).rows).toEqual([{removed:1}]);
+    await owner();
+    expect((await db.query('select id from auth.users where id=$1',[visitorA])).rows).toHaveLength(0);
+    expect((await db.query('select id from stock_movements where tenant_id=$1',[a])).rows).toHaveLength(0);
+    expect((await db.query('select id from tenants where id in ($1,$2)',[b,tenant])).rows).toHaveLength(2);
+    await expect(db.query('delete from stock_movements where tenant_id=$1',[b])).rejects.toThrow('Stock movements are immutable');
   });
 });

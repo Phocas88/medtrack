@@ -2,17 +2,20 @@ import 'server-only';
 import { allRows } from '@/lib/all-rows';
 export { allRows } from '@/lib/all-rows';
 import { createClient } from '@/lib/supabase/server';
+import { demoSessionExpiry } from '@/lib/demo-session';
 
 export async function inventorySession() {
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
   if (!user) return null;
+  const demoExpiry = demoSessionExpiry(user);
+  if (demoExpiry && Date.parse(demoExpiry) <= Date.now()) return null;
 
   const { data: profile, error } = await db.from('users')
     .select('tenant_id, role, is_active, access_level').eq('id', user.id).maybeSingle();
   if (error) throw error;
   if (!profile?.is_active || profile.access_level === 'scanner_only' || !['admin', 'manager'].includes(profile.role)) return null;
-  return { db, tenant: profile.tenant_id as string, userId: user.id };
+  return { db, tenant: profile.tenant_id as string, userId: user.id, demo: Boolean(demoExpiry) };
 }
 
 export type InventorySession = NonNullable<Awaited<ReturnType<typeof inventorySession>>>;

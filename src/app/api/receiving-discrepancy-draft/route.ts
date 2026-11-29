@@ -28,6 +28,7 @@ export async function POST(request: Request) {
     await enforceRateLimit('receiving-discrepancy-draft', session.userId, 8);
     const input = requestSchema.safeParse(await request.json().catch(() => null));
     if (!input.success) return reply({ error: 'Enter valid discrepancy quantities first.' }, 400);
+    if (session.demo) await enforceRateLimit('demo-warehouse-ai', 'all', 20);
     const key = process.env.OPENAI_API_KEY || process.env.Stokora_AI_Key;
     if (!key) return reply({ error: 'AI drafting is unavailable.' }, 503);
 

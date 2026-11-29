@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { LogOut, Loader2 } from 'lucide-react';
 import { InvexiqsLogo } from '@/components/ui/invexiqs-logo';
 import { PortalContext, type CustomerInfo } from './portal-context';
+import { demoSessionExpiry } from '@/lib/demo-session';
 
 type PortalAccount =
   | { status: 'loading' }
   | { status: 'denied' }
   | { status: 'error' }
-  | { status: 'ready'; customer: CustomerInfo };
+  | { status: 'ready'; customer: CustomerInfo; demo: boolean };
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -45,7 +47,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
         const { customer } = await response.json();
         if (controller.signal.aborted) return;
         setAccount(customer
-          ? { status: 'ready', customer: { ...customer, address: customer.ship_to_address || null } }
+          ? { status: 'ready', customer: { ...customer, address: customer.ship_to_address || null }, demo: Boolean(demoSessionExpiry(user)) }
           : { status: 'denied' });
       } catch {
         if (!controller.signal.aborted) setAccount({ status: 'error' });
@@ -97,9 +99,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             </div>
             <div className="flex shrink-0 items-center gap-4">
               <span className="hidden text-sm text-muted-foreground sm:inline">{customer.name}</span>
-              <Button variant="ghost" size="sm" onClick={handleSignOut}>
+              {account.demo ? <Link href="/suite-workspace/commerce" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Back to Commerce</Link> : <Button variant="ghost" size="sm" onClick={handleSignOut}>
                 <LogOut aria-hidden className="mr-2 h-4 w-4" /> Sign Out
-              </Button>
+              </Button>}
             </div>
           </div>
         </header>

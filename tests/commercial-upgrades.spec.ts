@@ -36,9 +36,9 @@ test.describe("commercial upgrade boundaries", () => {
   test("preview filtering and order inspection work with clearly labeled samples", async ({
     page,
   }) => {
-    await page.goto("/demo/workspace");
+    await page.goto("/demo/sample-order");
     await expect(
-      page.getByText("Sample orders only.", { exact: false }),
+      page.getByText("Guided sample order", { exact: true }),
     ).toBeVisible();
     await page.getByRole("tab", { name: "On hold" }).click();
     await expect(page.locator("tbody tr")).toHaveCount(1);
@@ -55,7 +55,7 @@ test.describe("commercial upgrade boundaries", () => {
   }) => {
     await page.goto("/demo");
     await expect(
-      page.getByRole("link", { name: "Enter the warehouse demo" }),
+      page.getByRole("button", { name: "Enter the warehouse demo" }),
     ).toBeVisible();
     await expect(page.getByText("100%", { exact: true })).toHaveCount(0);
   });

@@ -65,11 +65,25 @@ export async function POST(request: Request) {
       );
     }
 
+    const workspaceIds = [...new Set((notifications ?? []).map(notification => notification.tenant_id))];
+    const demoWorkspaces = new Set<string>();
+    if (workspaceIds.length) {
+      const { data, error } = await supabase.from("tenants").select("id")
+        .in("id", workspaceIds).contains("settings", { is_demo: true });
+      if (error) throw error;
+      for (const workspace of data ?? []) demoWorkspaces.add(workspace.id);
+    }
+
     let sentCount = 0;
     let skippedCount = 0;
     let failedCount = 0;
 
     for (const notification of notifications ?? []) {
+      if (demoWorkspaces.has(notification.tenant_id)) {
+        await supabase.from("notifications").update({ is_email_sent: true }).eq("id", notification.id);
+        skippedCount++;
+        continue;
+      }
       // If notification targets a specific user, check their email preference
       if (notification.user_id) {
         const { data: pref } = await supabase

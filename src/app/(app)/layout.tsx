@@ -13,7 +13,7 @@ import { unavailableWorkflow } from "@/lib/release-scope";
 import { createClient } from "@/lib/supabase/client";
 
 function OnboardingGate({ children }: { children: React.ReactNode }) {
-  const { tenantId, loading, accountEmail, signOut } = useAuth();
+  const { tenantId, loading, accountEmail, demoExpiresAt, signOut } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [checked, setChecked] = useState(false);
@@ -45,6 +45,14 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
       });
   }, [tenantId, loading, pathname, router]);
 
+  if (!loading && demoExpiresAt && !tenantId)
+    return (
+      <div className="space-y-4 p-8">
+        <h1>Your demo session has ended</h1>
+        <Link className="text-primary underline" href="/demo?notice=expired">Start a new demo</Link>
+      </div>
+    );
+
   if (!loading && !tenantId)
     return (
       <div className="p-8 space-y-4">
@@ -66,9 +74,26 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function DemoWorkspaceBanner() {
+  const { demoExpiresAt, signOut } = useAuth();
+  if (!demoExpiresAt) return null;
+  return (
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 border-b bg-primary/5 px-4 text-xs sm:px-6">
+      <p className="py-2 font-semibold text-heading">Demo workspace <span className="font-normal text-muted-foreground">· Sample data</span></p>
+      <div className="flex flex-wrap items-center gap-x-4">
+        <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" href="/harborline-demo">Sample workflows</Link>
+        <button className="min-h-11 font-semibold text-primary underline" type="button" onClick={() => void signOut()}>Exit demo</button>
+      </div>
+    </div>
+  );
+}
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const unavailable = unavailableWorkflow(usePathname());
+  const pathname = usePathname();
+  const unavailable = unavailableWorkflow(pathname);
+
+  useEffect(() => setMobileOpen(false), [pathname]);
 
   return (
     <AuthProvider>
@@ -83,6 +108,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           {/* Main content area */}
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             <Header onMenuClick={() => setMobileOpen(true)} />
+            <DemoWorkspaceBanner />
             <main
               id="main-content"
               className="flex-1 overflow-y-auto p-4 md:p-6"

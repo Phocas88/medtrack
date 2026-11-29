@@ -3,14 +3,14 @@
 import { AuthProvider, useAuth } from '@/components/providers/auth-provider';
 import { useRouter, usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { LogOut, Wifi, WifiOff, ClipboardList, Search, BarChart3 } from 'lucide-react';
+import { ArrowLeft, LogOut, Wifi, WifiOff, ClipboardList, Search, BarChart3 } from 'lucide-react';
 import { WorkspaceLogo } from '@/components/ui/workspace-logo';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
 function ScannerShell({ children }: { children: React.ReactNode }) {
-  const { user, loading, signOut } = useAuth();
+  const { user, loading, demoExpiresAt, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -41,7 +41,13 @@ function ScannerShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-dvh flex-col bg-muted/40">
       <header className="shrink-0 border-b border-white/10 bg-brand-deep-plum text-white">
         <div className="mx-auto flex h-16 w-full max-w-3xl items-center justify-between gap-3 px-4">
-          <div className="min-w-0"><WorkspaceLogo /></div>
+          <div className="flex min-w-0 items-center gap-2">
+            {demoExpiresAt && <Link href="/scanner" aria-label="Back to warehouse scanner management"
+              className="inline-grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white/10">
+              <ArrowLeft className="size-4" aria-hidden />
+            </Link>}
+            <WorkspaceLogo />
+          </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <OnlineIndicator />
             <span className="hidden max-w-40 truncate text-xs text-brand-lavender sm:inline">{user.full_name}</span>

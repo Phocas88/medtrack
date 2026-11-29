@@ -1,7 +1,11 @@
 import RoleWalkthroughs from "./role-walkthroughs";
 import Link from "next/link";
 import { InvexiqsNavigationLogo } from "@/components/ui/invexiqs-logo";
-export default function DemoPage() {
+import { StartDemoButton } from "@/components/layout/start-demo-button";
+
+export default async function DemoPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
+  const { notice } = await searchParams;
+  const signedIn = notice === "signed-in";
   return (
     <div className="workspace-theme min-h-screen">
       <header className="flex items-center justify-between border-b bg-card px-6 py-3">
@@ -18,15 +22,20 @@ export default function DemoPage() {
             See Invexiqs in action
           </h1>
           <p className="mt-4 leading-relaxed text-muted-foreground">
-            Try a sample warehouse. Look up a bin, receive stock, or investigate a held order without creating an account.
+            Open your own demo warehouse with sample orders, inventory, and all six Invexiqs add-ons. Browse the menus and try the workflows for two hours with no signup.
           </p>
         </div>
-        <Link
-          href="/demo/workspace"
-          className="brand-cta px-5 py-3 text-sm"
-        >
-          Enter the warehouse demo →
-        </Link>
+        {signedIn && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">You’re signed in. Switching to a demo will open a sample workspace in this browser.</p>}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <StartDemoButton className="brand-cta min-h-11 px-5 py-3 text-sm" switchWorkspace={signedIn}>
+            {signedIn ? "Switch to a demo workspace" : "Enter the warehouse demo →"}
+          </StartDemoButton>
+          {signedIn && <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Return to my workspace</Link>}
+          <Link href="/demo/sample-order" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Try a sample order</Link>
+        </div>
+        {notice === "busy" && <p role="alert" className="rounded-lg border bg-muted/50 p-3 text-sm">Demo sessions are busy. Try again shortly.</p>}
+        {notice === "expired" && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">Your demo session ended. Start a fresh warehouse to keep exploring.</p>}
+        {notice === "unavailable" && <p role="alert" className="rounded-lg border bg-muted/50 p-3 text-sm">The warehouse demo could not open. Try again or explore a sample order.</p>}
         <RoleWalkthroughs />
         <section className="space-y-3 border-t pt-6">
           <h2 className="font-semibold">Guided Harborline demo</h2>
@@ -50,9 +59,7 @@ export default function DemoPage() {
           </Link>
         </section>
         <p className="border-t pt-5 text-xs leading-relaxed text-muted-foreground">
-          The preview contains illustrative data and does not execute shipments,
-          payments or accounting exports. Contact support to discuss your
-          required workflows before starting a paid rollout.
+          Warehouse activity stays in your demo. Billing, carrier accounts, and other connected services are available in a configured workspace.
         </p>
         <Link href="/support" className="inline-block text-sm underline">
           Contact support

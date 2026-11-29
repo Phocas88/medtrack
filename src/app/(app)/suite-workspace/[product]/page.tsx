@@ -8,6 +8,7 @@ import { PurchasingWorkspace } from '@/components/suite/purchasing-workspace';
 import { ShippingWorkspace } from '@/components/suite/shipping-workspace';
 import { PageHeader } from '@/components/ui/page-header';
 import { HarborlineDemoLink } from '@/components/workspace/harborline-demo-link';
+import { demoSessionExpiry } from '@/lib/demo-session';
 import { getSuiteProduct } from '@/lib/product-suite';
 import { createClient } from '@/lib/supabase/server';
 
@@ -46,6 +47,8 @@ export default async function SuiteProductWorkspacePage({ params }: Props) {
     <div className="flex flex-wrap items-center gap-x-4">
       <Link href="/suite-workspace" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Back to Invexiqs Suite</Link>
       <HarborlineDemoLink />
+      {product.slug === 'commerce' && demoSessionExpiry(identity.data.user) &&
+        <Link href="/portal" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Open Sample Buyer Portal</Link>}
     </div>
     <PageHeader product={product.slug} title={`${product.name} Add-on`} description={product.description} />
     <ProductWorkspace db={db} slug={product.slug} tenantId={user.tenant_id} userId={user.id} admin={user.role === 'admin'} />

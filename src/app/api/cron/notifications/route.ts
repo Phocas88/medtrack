@@ -14,12 +14,15 @@ export async function GET(request: Request) {
     );
   if (request.headers.get("authorization") !== `Bearer ${secret}`)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const service = createServiceClient();
+  const { error: demoCleanupError } = await service.rpc("purge_expired_demo_workspaces", { p_limit: 120 });
+  if (demoCleanupError) console.error("Demo workspace cleanup failed", demoCleanupError.code);
   await drainIntegrationJobs(10);
-  const { error: cycleCountError } = await createServiceClient().rpc("schedule_due_cycle_counts");
+  const { error: cycleCountError } = await service.rpc("schedule_due_cycle_counts");
   if (cycleCountError) console.error("Cycle count scheduler failed", cycleCountError.code);
-  const { error: digestError } = await createServiceClient().rpc("queue_analytics_digests");
+  const { error: digestError } = await service.rpc("queue_analytics_digests");
   if (digestError) console.error("Analytics digest scheduler failed", digestError.code);
-  const { error } = await createServiceClient()
+  const { error } = await service
     .from("gdpr_requests")
     .update({ payload: {} })
     .lt("created_at", new Date(Date.now() - 30 * 86400000).toISOString());

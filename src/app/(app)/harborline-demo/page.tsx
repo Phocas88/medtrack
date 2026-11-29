@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { InvexiqsProductLogo } from '@/components/ui/invexiqs-product-logo';
 import { PageHeader } from '@/components/ui/page-header';
 import { harborlineDemoSlug, isHarborlineDemoAccount } from '@/lib/harborline-demo';
+import { demoSessionExpiry } from '@/lib/demo-session';
 import { suiteProducts, type SuiteProductId } from '@/lib/product-suite';
 import { createClient } from '@/lib/supabase/server';
 
@@ -59,7 +60,8 @@ const warehouseScreens = [
       ['Put-away', '/put-away'],
       ['Replenishment', '/replenishment'],
       ['Transfers', '/transfers'],
-      ['Scanner', '/scanner'],
+      ['Scanner management', '/scanner'],
+      ['Handheld scanner', '/scan'],
       ['Task board', '/task-board'],
       ['Wave picking', '/wave-picking'],
     ],
@@ -119,13 +121,16 @@ export default async function HarborlineDemoPage() {
   const db = await createClient();
   const { data: { user }, error } = await db.auth.getUser();
   if (error || !user) redirect('/auth/login?redirect=%2Fharborline-demo');
-  if (!isHarborlineDemoAccount(user.email)) notFound();
+  const expiry = demoSessionExpiry(user);
+  if (expiry && Date.parse(expiry) <= Date.now()) redirect('/demo?notice=expired');
+  if (!expiry && !isHarborlineDemoAccount(user.email)) notFound();
 
   const { data: profile } = await db.from('users').select('tenant_id,role,is_active,access_level').eq('id', user.id).maybeSingle();
-  if (!profile?.is_active || profile.role !== 'manager' || profile.access_level === 'scanner_only') notFound();
+  const demoRole = expiry ? 'admin' : 'manager';
+  if (!profile?.is_active || profile.role !== demoRole || profile.access_level === 'scanner_only') notFound();
   const tenantId = profile.tenant_id;
   const { data: workspace } = await db.from('tenants').select('slug').eq('id', tenantId).maybeSingle();
-  if (workspace?.slug !== harborlineDemoSlug) notFound();
+  if (workspace?.slug !== (expiry ? `public-demo-${user.id}` : harborlineDemoSlug)) notFound();
 
   const [warehouses, products, salesOrders, purchases, subscriptions, sampleReceipt] = await Promise.all([
     db.from('locations').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).eq('is_active', true),

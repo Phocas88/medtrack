@@ -1,4 +1,5 @@
 import { isPublicPage, isScannerPath } from "@/lib/security";
+import { demoSessionExpiry } from "@/lib/demo-session";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -36,6 +37,13 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
+  const demoExpiry = demoSessionExpiry(user);
+  if (demoExpiry && Date.parse(demoExpiry) <= Date.now()) {
+    await supabase.auth.signOut({ scope: "local" });
+    const restart = NextResponse.redirect(new URL("/demo?notice=expired", request.url));
+    for (const cookie of supabaseResponse.cookies.getAll()) restart.cookies.set(cookie);
+    return restart;
+  }
   const portalPath = pathname.startsWith('/supplier-portal') ? '/supplier-portal' : '/portal';
   const isPortalRoute = pathname === portalPath || pathname.startsWith(`${portalPath}/`);
   const isPortalLogin = pathname === `${portalPath}/login`;
