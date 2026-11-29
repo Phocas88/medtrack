@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
+import { PlatformMark } from '@/components/layout/platform-mark';
 import { PublicFooter } from '@/components/layout/public-footer';
 import { PublicHeader } from '@/components/layout/public-header';
 import { installHelp, previewDownloads } from '@/lib/install-platforms';
@@ -34,7 +35,7 @@ export default function WindowsPage() {
           <a href={installHelp.windows} className="inline-flex min-h-11 items-center font-semibold text-brand-royal-plum underline">Microsoft Edge installation help</a>
         </section>
         <section className="space-y-3 rounded-xl border border-brand-border-gray p-5" aria-labelledby="windows-download">
-          <h2 id="windows-download" className="text-2xl font-semibold text-brand-deep-plum">Windows Launcher Preview</h2>
+          <h2 id="windows-download" className="flex items-center gap-3 text-2xl font-semibold leading-tight text-brand-deep-plum"><PlatformMark platform="windows" /> Windows Launcher Preview</h2>
           <p className="max-w-xl leading-relaxed text-brand-muted-gray">The unsigned preview installer adds Invexiqs WMS to the Start menu on Windows 10 and 11. The launcher opens an Edge app window when Edge is installed and uses your default browser otherwise.</p>
           <div className="flex flex-wrap items-center gap-4">
             <a className="brand-cta min-h-11 px-4 py-2.5" href={previewDownloads.windows} download><Download aria-hidden size={16} /> Download Windows preview (.exe)</a>

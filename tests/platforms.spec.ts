@@ -8,9 +8,15 @@ test('the landing page links to installation options without overflowing on a sm
   await expect(page).toHaveURL(/#platforms$/);
   const platforms = page.getByRole('region', { name: 'Warehouse management on desktop and mobile' });
   await expect(platforms.getByRole('listitem')).toHaveCount(4);
+  for (const logo of ['windows', 'google-play', 'app-store']) {
+    const mark = platforms.locator(`img[src="/branding/platforms/${logo}.svg"]`);
+    await expect(mark).toBeVisible();
+    await expect.poll(() => mark.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  }
   await platforms.getByRole('link', { name: 'iOS and iPadOS installation' }).click();
   await expect(page).toHaveURL(/\/install#ios$/);
   const apple = page.getByRole('region', { name: 'Invexiqs WMS for iPhone and iPad' });
+  await expect(apple.locator('img[src="/branding/platforms/app-store.svg"]')).toBeVisible();
   await expect(apple).toContainText('Add to Home Screen');
   await expect(apple).toContainText('Open as Web App');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

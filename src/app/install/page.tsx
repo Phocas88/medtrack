@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, Download } from 'lucide-react';
+import { PlatformMark } from '@/components/layout/platform-mark';
 import { PublicFooter } from '@/components/layout/public-footer';
 import { PublicHeader } from '@/components/layout/public-header';
 import { installHelp, previewDownloads } from '@/lib/install-platforms';
@@ -15,6 +16,7 @@ export const metadata: Metadata = {
 const helpLink = 'inline-flex min-h-11 items-center font-semibold text-brand-royal-plum underline underline-offset-4';
 const card = 'min-w-0 scroll-mt-5 space-y-3 rounded-xl border border-brand-border-gray bg-white p-5 sm:p-6';
 const steps = 'ml-5 list-decimal space-y-2 leading-relaxed text-brand-muted-gray';
+const platformTitle = 'flex items-center gap-3 text-2xl font-bold leading-tight text-brand-deep-plum';
 
 export default function InstallPage() {
   return <div className="min-h-screen bg-white text-brand-charcoal">
@@ -34,12 +36,12 @@ export default function InstallPage() {
       </nav>
       <div className="grid gap-4 md:grid-cols-2">
         <section id="web" className={card} aria-labelledby="web-title">
-          <h2 id="web-title" className="text-2xl font-bold text-brand-deep-plum">Web Application</h2>
+          <h2 id="web-title" className={platformTitle}><PlatformMark platform="web" /> Web Application</h2>
           <p className="leading-relaxed text-brand-muted-gray">Sign in on a desktop or mobile browser to manage inventory, receive stock, review orders, and access the tools available to your role.</p>
           <Link href="/auth/login" className={helpLink}>Sign in to Invexiqs WMS</Link>
         </section>
         <section id="windows" className={card} aria-labelledby="windows-title">
-          <h2 id="windows-title" className="text-2xl font-bold text-brand-deep-plum">Invexiqs WMS for Windows</h2>
+          <h2 id="windows-title" className={platformTitle}><PlatformMark platform="windows" /> Invexiqs WMS for Windows</h2>
           <p className="leading-relaxed text-brand-muted-gray">Install the web app in Microsoft Edge for its own window and access from Start or the taskbar.</p>
           <ol className={steps}>
             <li>Open this page in Microsoft Edge.</li>
@@ -50,14 +52,14 @@ export default function InstallPage() {
           <div><Link href="/windows" className={helpLink}>Windows desktop installation</Link></div>
         </section>
         <section id="android" className={card} aria-labelledby="android-title">
-          <h2 id="android-title" className="text-2xl font-bold text-brand-deep-plum">Invexiqs WMS for Android</h2>
+          <h2 id="android-title" className={platformTitle}><PlatformMark platform="android" /> Invexiqs WMS for Android</h2>
           <p className="leading-relaxed text-brand-muted-gray">Open this page in Chrome. Use <strong>Install Invexiqs WMS</strong> when shown, or choose <strong>Add to Home screen</strong> and <strong>Install</strong> in Chrome’s menu.</p>
           <p className="text-sm leading-relaxed text-brand-muted-gray">The Android launcher preview opens your online workspace in your browser. It supports Android 8 and later.</p>
           <a className="brand-cta min-h-11 px-4 py-2.5 text-sm" href={previewDownloads.android} download><Download aria-hidden size={16} /> Download Android preview (.apk)</a>
           <div><a href={installHelp.android} className={helpLink}>Chrome installation help</a></div>
         </section>
         <section id="ios" className={card} aria-labelledby="ios-title">
-          <h2 id="ios-title" className="text-2xl font-bold text-brand-deep-plum">Invexiqs WMS for iPhone and iPad</h2>
+          <h2 id="ios-title" className={platformTitle}><PlatformMark platform="ios" /> Invexiqs WMS for iPhone and iPad</h2>
           <ol className={steps}>
             <li>Open this page in Safari.</li>
             <li>Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. On iPad, you may need to tap <strong>More</strong> first.</li>
