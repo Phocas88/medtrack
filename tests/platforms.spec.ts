@@ -62,7 +62,7 @@ test('Android uses Chrome installation and old APK links open those instructions
   const response = await request.get('/downloads/invexiqs-wms-android-preview.apk', { maxRedirects: 0 });
   expect(response.status()).toBe(307);
   const destination = new URL(response.headers().location, response.url());
-  expect(destination.pathname + destination.hash).toBe('/install#android');
+  expect(destination.href).toBe('https://invexiqs.com/install#android');
 });
 
 test('the installed web app gives recovery instructions when offline', async ({ context, page }) => {

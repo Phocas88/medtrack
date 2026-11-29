@@ -1,5 +1,6 @@
 """Build the Windows download and the local Android preview."""
 
+import argparse
 import hashlib
 import os
 import re
@@ -89,8 +90,8 @@ def build_android(directory, workspace_url):
     return signed
 
 
-def main():
-    origin = os.environ.get("INVEXIQS_LAUNCHER_ORIGIN", "https://stokora.vercel.app").rstrip("/")
+def main(windows_only=False):
+    origin = os.environ.get("INVEXIQS_LAUNCHER_ORIGIN", "https://invexiqs.com").rstrip("/")
     if not re.fullmatch(r"https://[a-zA-Z0-9.-]+", origin):
         raise ValueError("Use an HTTPS origin with no port, user information, or path")
     workspace_url = origin + "/dashboard"
@@ -98,18 +99,21 @@ def main():
     with tempfile.TemporaryDirectory(prefix="invexiqs-launchers-") as working:
         directory = Path(working)
         windows = build_windows(directory, workspace_url)
-        android = build_android(directory, workspace_url)
-        ANDROID_PREVIEWS.mkdir(parents=True, exist_ok=True)
-        android_preview = ANDROID_PREVIEWS / android.name
-        shutil.copyfile(android, android_preview)
+        if not windows_only:
+            android = build_android(directory, workspace_url)
+            ANDROID_PREVIEWS.mkdir(parents=True, exist_ok=True)
+            android_preview = ANDROID_PREVIEWS / android.name
+            shutil.copyfile(android, android_preview)
+            print(f"Android preview available for local review at {android_preview}")
 
         windows_bytes = windows.read_bytes()
         (DOWNLOADS / windows.name).write_bytes(windows_bytes)
         (DOWNLOADS / "invexiqs-wms-preview-sha256.txt").write_text(
             f"{hashlib.sha256(windows_bytes).hexdigest()}  {windows.name}\n"
         )
-        print(f"Android preview available for local review at {android_preview}")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--windows-only", action="store_true", help="Build the Windows download.")
+    main(windows_only=parser.parse_args().windows_only)

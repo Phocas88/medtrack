@@ -4,7 +4,7 @@ A full-featured, white-label warehouse management system built for small-to-mid-
 
 **Built with:** Next.js 14 (App Router), TypeScript, Tailwind CSS, shadcn/ui, Supabase (Auth + Postgres + RLS)
 
-**Live:** [stokora.vercel.app](https://stokora.vercel.app)
+**Live** [invexiqs.com](https://invexiqs.com)
 
 ---
 
@@ -58,7 +58,7 @@ npx tsx scripts/seed.ts
 ```
 
 Creates a demo tenant with products, suppliers, customers, lots, and movements.
-Open the [interactive demo](https://stokora.vercel.app/demo) to explore the warehouse with sample data.
+Explore the warehouse with sample data in the [interactive demo](https://invexiqs.com/demo).
 
 ---
 

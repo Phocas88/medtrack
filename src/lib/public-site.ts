@@ -1,11 +1,13 @@
-const production = 'https://stokora.vercel.app';
+export const canonicalSiteOrigin = 'https://invexiqs.com';
+export const legacySiteHost = 'stokora.vercel.app';
 
 export const publicSiteOrigin = (() => {
   try {
-    const configured = new URL(process.env.NEXT_PUBLIC_APP_URL || production);
-    return ['http:', 'https:'].includes(configured.protocol) ? configured.origin : production;
+    const configured = new URL(process.env.NEXT_PUBLIC_APP_URL || canonicalSiteOrigin);
+    if (configured.hostname === legacySiteHost) return canonicalSiteOrigin;
+    return ['http:', 'https:'].includes(configured.protocol) ? configured.origin : canonicalSiteOrigin;
   } catch {
-    return production;
+    return canonicalSiteOrigin;
   }
 })();
 

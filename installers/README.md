@@ -13,6 +13,6 @@ Run `python3 scripts/build-launchers.py` from the repository root with NSIS, a J
 | `INVEXIQS_ANDROID_KEYSTORE_PASSWORD` | Signing password from the local secret store |
 | `INVEXIQS_MAKENSIS` | Optional absolute path to the NSIS compiler |
 | `INVEXIQS_ECJ_JAR` | Optional Eclipse Java compiler JAR when `javac` is unavailable |
-| `INVEXIQS_LAUNCHER_ORIGIN` | Optional HTTPS site origin. Defaults to `https://stokora.vercel.app` |
+| `INVEXIQS_LAUNCHER_ORIGIN` | Optional HTTPS site origin. Defaults to `https://invexiqs.com` |
 
-The script verifies the APK signature and writes the two launchers and their SHA-256 checksums to `public/downloads/`. Use the same preview key and increase `versionCode` in `android/AndroidManifest.xml` when building an Android update. Store the key and its password outside the repository. Public signed Windows releases require an Authenticode signing identity. Native App Store or TestFlight distribution requires Apple signing and an Apple developer account.
+Run `python3 scripts/build-launchers.py --windows-only` with NSIS to rebuild the public Windows download and its SHA-256 checksum. A combined build verifies the Android APK signature and saves the APK under `build/android-preview/` for local review. Use the same preview key and increase `versionCode` in `android/AndroidManifest.xml` when building an Android update. Store the key and its password outside the repository. Public signed Windows releases require an Authenticode signing identity. Native App Store or TestFlight distribution requires Apple signing and an Apple developer account.

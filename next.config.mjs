@@ -5,7 +5,7 @@ const nextConfig = {
   redirects: async () => [
     {
       source: "/downloads/invexiqs-wms-android-preview.apk",
-      destination: "/install#android",
+      destination: "https://invexiqs.com/install#android",
       permanent: false,
     },
   ],
