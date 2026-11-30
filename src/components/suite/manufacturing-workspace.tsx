@@ -15,9 +15,7 @@ type Job = {
   material_cost: number | null; labor_cost: number | null; overhead_cost: number | null;
   notes: string | null; lot: { lot_number: string } | null;
 };
-type Requirement = { product_id: string; sku: string; name: string; required: number; available: number; shortage: number; first_due: string };
-
-export function ManufacturingWorkspace({ kits, jobs, requirements }: { kits: Option[]; jobs: Job[]; requirements: Requirement[] }) {
+export function ManufacturingWorkspace({ kits, jobs, currency }: { kits: Option[]; jobs: Job[]; currency: string }) {
   const { busy, run } = useWorkspaceAction();
   const kitNames = new Map(kits.map(kit => [kit.id, kit.name]));
   function transition(job: Job, action: 'start' | 'complete' | 'cancel', labor = 0, overhead = 0) {
@@ -42,18 +40,8 @@ export function ManufacturingWorkspace({ kits, jobs, requirements }: { kits: Opt
       </ActionForm>
       <Link href="/kitting" className="text-sm font-semibold text-primary underline">Manage Bills of Materials</Link>
     </Panel>
-    <Panel title="Material Requirements" description="Review component demand from planned and active jobs against stock available after sales-order reservations.">
-      {requirements.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-        <thead><tr className="border-b">{['Component', 'Required', 'Available', 'Shortage', 'First Due'].map(label => <th key={label} scope="col" className="p-2">{label}</th>)}</tr></thead>
-        <tbody>{requirements.map(row => <tr key={row.product_id} className="border-b">
-          <th scope="row" className="p-2 font-medium">{row.sku} · {row.name}</th>
-          <td className="p-2 tabular-nums">{row.required}</td><td className="p-2 tabular-nums">{row.available}</td>
-          <td className={`p-2 tabular-nums ${row.shortage ? 'font-semibold text-destructive' : ''}`}>{row.shortage}</td><td className="p-2">{row.first_due}</td>
-        </tr>)}</tbody>
-      </table></div> : <Empty>No component demand from open work orders.</Empty>}
-    </Panel>
     <Panel title="Production Work Orders">
-      {jobs.length ? <div className="grid gap-3 xl:grid-cols-2">{jobs.map(job => <article key={job.id} className="space-y-3 rounded-lg border p-4">
+      {jobs.length ? <div className="grid gap-3 xl:grid-cols-2">{jobs.map(job => <article key={job.id} id={`job-${job.id}`} className="scroll-mt-24 space-y-3 rounded-lg border p-4 target:border-primary">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h3 className="font-semibold">WO-{job.job_number} · {kitNames.get(job.kit_id) ?? 'Bill of Materials'}</h3>
           <span className="rounded-full bg-muted px-2 py-1 text-xs capitalize">{job.status.replaceAll('_', ' ')}</span>
@@ -64,10 +52,10 @@ export function ManufacturingWorkspace({ kits, jobs, requirements }: { kits: Opt
           <ul className="ml-4 mt-2 list-disc">{job.bom.map((line, index) => <li key={`${line.sku}-${index}`}>{line.quantity * job.quantity} × {line.sku} · {line.name}</li>)}</ul>
         </details>
         {job.status === 'completed' && <dl className="grid grid-cols-2 gap-2 text-sm">
-          <div><dt>Materials</dt><dd className="font-semibold">{formatCurrency(job.material_cost ?? 0)}</dd></div>
-          <div><dt>Labor</dt><dd className="font-semibold">{formatCurrency(job.labor_cost ?? 0)}</dd></div>
-          <div><dt>Overhead</dt><dd className="font-semibold">{formatCurrency(job.overhead_cost ?? 0)}</dd></div>
-          <div><dt>Total Job Cost</dt><dd className="font-semibold">{formatCurrency(Number(job.material_cost) + Number(job.labor_cost) + Number(job.overhead_cost))}</dd></div>
+          <div><dt>Materials</dt><dd className="font-semibold">{formatCurrency(job.material_cost ?? 0, currency)}</dd></div>
+          <div><dt>Labor</dt><dd className="font-semibold">{formatCurrency(job.labor_cost ?? 0, currency)}</dd></div>
+          <div><dt>Overhead</dt><dd className="font-semibold">{formatCurrency(job.overhead_cost ?? 0, currency)}</dd></div>
+          <div><dt>Total Job Cost</dt><dd className="font-semibold">{formatCurrency(Number(job.material_cost) + Number(job.labor_cost) + Number(job.overhead_cost), currency)}</dd></div>
           {job.lot && <div className="col-span-2 break-all"><dt>Finished Lot</dt><dd className="font-medium">{job.lot.lot_number}</dd></div>}
         </dl>}
         {job.status === 'in_progress' && <ActionForm className="flex flex-wrap items-end gap-3" onSubmit={data => {

@@ -3,39 +3,39 @@ export const SUITE_ADD_ON_STATUS = 'Invexiqs WMS add-on';
 export const suiteProducts = [
   {
     slug: 'purchasing', name: 'Purchasing', href: '/purchase-orders',
-    description: 'Compare supplier fill and on-time completion, then open late purchase orders for follow-up.',
+    description: 'Prioritize purchase approvals and overdue receipts, compare supplier performance, and investigate receiving discrepancies.',
     included: ['Purchase orders and replenishment recommendations', 'Supplier confirmation links and supplier-submitted shipment notices', 'Partial receiving and discrepancy review', 'Supplier scorecards with CSV export'],
-    expansion: ['Supplier accounts with purchase order history', 'Purchase approval thresholds and separate approvers'],
+    expansion: ['Buying queue with open commitments and receiving issues', 'Supplier accounts and configurable purchase approvals'],
   },
   {
     slug: 'analytics', name: 'Analytics', href: '/analytics',
-    description: 'Compare warehouse stock and open work, and schedule a daily or weekly digest of exceptions.',
+    description: 'Track 37 warehouse KPIs across inventory, inbound, fulfillment, counts, and labor. Compare periods and warehouses.',
     included: ['Daily exception view, operational dashboards, and inventory reporting', 'Cycle-count progress and CSV exports', 'Warehouse comparison and scheduled in-app exception digests'],
-    expansion: ['Personal dashboards with warehouse metrics', 'Scheduled email reports and recurring CSV exports'],
+    expansion: ['Filterable performance reports, trends, and CSV exports', 'Saved KPI dashboards and scheduled exception reports'],
   },
   {
     slug: 'commerce', name: 'Commerce', href: '/customer-portal',
-    description: 'Give wholesale customers a place to order and follow their shipments.',
+    description: 'Manage wholesale buying, channel order backlogs, live catalog availability, and customer pricing in one workspace.',
     included: ['Customer order portal and order history', 'Shopify order import and tracking updates'],
-    expansion: ['Wholesale storefront and customer volume pricing', 'WooCommerce order import with SKU review'],
+    expansion: ['Channel order and catalog availability reports', 'Wholesale storefront, volume pricing, and WooCommerce import review'],
   },
   {
     slug: 'pos', name: 'POS', href: '/pos',
-    description: 'Sell from the counter using the same stock your warehouse manages.',
+    description: 'Sell from warehouse stock at the counter, then review receipts, cash positions, and sales by register.',
     included: ['Cash checkout and inventory posting', 'Counter-sale receipts'],
-    expansion: ['Stripe Terminal card payments', 'Store-linked registers, shifts, and cash closeouts'],
+    expansion: ['Register performance, receipt history, and drawer reconciliation', 'Store-linked shifts and Stripe Terminal card payments'],
   },
   {
     slug: 'shipping', name: 'Shipping', href: '/ship',
-    description: 'Track shipments and open follow-ups for failed deliveries, pickup holds, or returns to sender.',
+    description: 'Compare carrier performance, resolve tracking issues, and manage freight loads from planning through delivery.',
     included: ['Verified packing and tracked split shipments', 'Carrier labels and outbound pallet lookup', 'Order and carton delivery exception queue'],
-    expansion: ['Carrier rate recommendations by destination, weight, and delivery speed', 'Freight loads, shipment manifests, and dispatch tracking'],
+    expansion: ['Carrier scorecards, tracking exceptions, and routing rules', 'Freight loads, shipment manifests, and dispatch tracking'],
   },
   {
     slug: 'manufacturing', name: 'Manufacturing', href: '/kitting',
-    description: 'Assemble kits from stocked components and record the finished inventory.',
+    description: 'Schedule production, spot component shortages before a run, and measure actual material, labor, and overhead costs.',
     included: ['Kit definitions and component stock checks', 'Assembly posting and lot records'],
-    expansion: ['Production work orders with component snapshots', 'Material requirements, lot consumption, and job costing'],
+    expansion: ['Production schedule with per-job material readiness', 'Demand planning, lot consumption, and cost per finished unit'],
   },
 ] as const;
 

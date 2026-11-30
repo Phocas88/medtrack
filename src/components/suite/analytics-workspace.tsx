@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { dashboardMetrics } from '@/lib/analytics-digest';
+import { allAnalyticsMetrics, analyticsMetrics, type ReportValues } from '@/lib/suite-reports';
+import { ReportKpis } from './report-ui';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -14,26 +15,20 @@ type Dashboard = { id: string; name: string; metrics: string[] };
 type Preference = { cadence: string; email_delivery: boolean; csv_export: boolean };
 type Export = { export_id: string; report_date: string };
 
-export function AnalyticsWorkspace({ dashboards, metrics, preference, exports, tenantId, userId }: {
-  dashboards: Dashboard[]; metrics: Record<string, number>; preference: Preference | null;
-  exports: Export[]; tenantId: string; userId: string;
+export function AnalyticsWorkspace({ dashboards, metrics, preference, exports, tenantId, userId, currency }: {
+  dashboards: Dashboard[]; metrics: ReportValues; preference: Preference | null;
+  exports: Export[]; currency: string; tenantId: string; userId: string;
 }) {
   const { busy, run } = useWorkspaceAction();
   const [selected, setSelected] = useState(dashboards[0]?.id ?? '');
   const active = dashboards.find(dashboard => dashboard.id === selected);
   return <div className="space-y-4">
-    <Panel title="My Dashboards" description="Save the metrics you check most often. Each card opens the workflow behind the number.">
+    <Panel title="My Dashboards" description="Save a set of KPIs for your role. Values use the reporting filters above.">
       <Field label="Dashboard">
         <SelectOption options={dashboards} placeholder="New dashboard" value={selected} onChange={event => setSelected(event.target.value)} />
       </Field>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {dashboardMetrics.filter(metric => !active || active.metrics.includes(metric.id)).map(metric => (
-          <Link key={metric.id} href={metric.href} className="rounded-lg border bg-muted/30 p-3 hover:border-primary focus-visible:ring-2">
-            <span className="block text-sm text-muted-foreground">{metric.label}</span>
-            <strong className="text-2xl">{Number(metrics[metric.id] ?? 0).toLocaleString()}</strong>
-          </Link>
-        ))}
-      </div>
+      <ReportKpis metrics={metrics} currency={currency} definitions={allAnalyticsMetrics.filter(metric =>
+        active ? active.metrics.includes(metric.id) : ['inventory_value','orders_shipped','count_accuracy','late_purchase_orders'].includes(metric.id))} />
       <ActionForm key={active?.id ?? 'new'} className="space-y-3" onSubmit={(data, form) => void run(async () => {
         const name = textField(data, 'name');
         const chosen = data.getAll('metric').map(String);
@@ -47,11 +42,19 @@ export function AnalyticsWorkspace({ dashboards, metrics, preference, exports, t
         if (!active) form.reset();
       }, 'Dashboard saved.')}>
         <Field label="Dashboard Name"><Input name="name" defaultValue={active?.name} maxLength={80} required /></Field>
-        <fieldset className="grid gap-2 sm:grid-cols-2">
+        <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-medium">Metrics</legend>
-          {dashboardMetrics.map(metric => <label key={metric.id} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="metric" value={metric.id} defaultChecked={active?.metrics.includes(metric.id) ?? true} />{metric.label}
-          </label>)}
+          {Object.entries(analyticsMetrics).map(([group, definitions]) => <details key={group} className="rounded-lg border bg-muted/20 p-3">
+            <summary className="min-h-9 cursor-pointer py-1 text-sm font-semibold">
+              {{ inventory: 'Inventory', fulfillment: 'Fulfillment', inbound: 'Inbound', floor: 'Counts & Labor' }[group]}
+            </summary>
+            <div className="space-y-2.5 pt-1">
+              {definitions.map(metric => <label key={metric.id} className="flex items-start gap-2 text-sm">
+                <input className="mt-1" type="checkbox" name="metric" value={metric.id} defaultChecked={active?.metrics.includes(metric.id) ?? false} />
+                {metric.label}
+              </label>)}
+            </div>
+          </details>)}
         </fieldset>
         <div className="flex flex-wrap gap-2">
           <Submit busy={busy}>Save Dashboard</Submit>

@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     const demoUser = data.user;
     if (error || !demoUser) throw new HttpError(error?.status ?? 502, 'Could not initialize the demo identity.');
 
-    const provision = () => service.rpc('create_demo_workspace', { p_user_id: demoUser.id });
+    const provision = () => service.rpc('create_demo_workspace_with_reports', { p_user_id: demoUser.id });
     let workspace = await provision();
     if (workspace.error?.code === '53300') {
       const expired = await service.rpc('purge_expired_demo_workspaces', { p_limit: 12 });

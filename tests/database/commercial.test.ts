@@ -1472,14 +1472,14 @@ describe('public warehouse demo sessions', () => {
         [id, 'demo-' + marker.repeat(32) + '@public-demo.wms.local']);
     }
     await login(admin);
-    await expect(db.query('select create_demo_workspace($1)', [visitorA])).rejects.toThrow('permission denied');
+    await expect(db.query('select create_demo_workspace_with_reports($1)', [visitorA])).rejects.toThrow('permission denied');
     await owner();
     await db.exec('set role service_role');
-    await expect(db.query('select create_demo_workspace($1)', [admin])).rejects.toThrow('Expected a server-provisioned demo identity');
-    const a = (await db.query<{id:string}>('select create_demo_workspace($1) id', [visitorA])).rows[0].id;
-    const b = (await db.query<{id:string}>('select create_demo_workspace($1) id', [visitorB])).rows[0].id;
+    await expect(db.query('select create_demo_workspace_with_reports($1)', [admin])).rejects.toThrow('Expected a server-provisioned demo identity');
+    const a = (await db.query<{id:string}>('select create_demo_workspace_with_reports($1) id', [visitorA])).rows[0].id;
+    const b = (await db.query<{id:string}>('select create_demo_workspace_with_reports($1) id', [visitorB])).rows[0].id;
     expect(a).not.toEqual(b);
-    expect((await db.query('select create_demo_workspace($1) id', [visitorA])).rows).toEqual([{id:a}]);
+    expect((await db.query('select create_demo_workspace_with_reports($1) id', [visitorA])).rows).toEqual([{id:a}]);
 
     await login(visitorA);
     expect((await db.query('select get_user_role() role')).rows).toEqual([{role:'admin'}]);
@@ -1487,6 +1487,27 @@ describe('public warehouse demo sessions', () => {
     expect((await db.query('select id from products where tenant_id in ($1,$2)', [b,tenant])).rows).toHaveLength(0);
     expect((await db.query('select id from purchase_orders')).rows.length).toBeGreaterThan(5);
     expect((await db.query('select id from scan_tasks')).rows.length).toBeGreaterThan(5);
+    const report = (await db.query<{
+      report: { metrics: Record<string, number>; trend: { shipments: number }[]; warehouses: { warehouse_id: string }[] };
+    }>("select suite_analytics_report(30) report")).rows[0].report;
+    expect(Object.keys(report.metrics)).toHaveLength(37);
+    expect(report.metrics.units_shipped).toBeGreaterThan(0);
+    expect(report.trend).toHaveLength(30);
+    expect(report.trend.reduce((total, day) => total + day.shipments, 0)).toBe(report.metrics.shipments_posted);
+    expect(report.warehouses).toHaveLength(2);
+    await expect(db.query('select suite_analytics_report(1000)')).rejects.toThrow('Choose 7, 30, or 90 days');
+    const selected = (await db.query<{ report: { metrics: Record<string, number>; trend: object[] } }>(
+      'select suite_analytics_report(7,$1) report', [report.warehouses[0].warehouse_id],
+    )).rows[0].report;
+    expect(selected.trend).toHaveLength(7);
+    expect(selected.metrics.units_in_stock).toBeLessThan(report.metrics.units_in_stock);
+
+    expect((await db.query("select (suite_purchasing_report(30)->'metrics'->>'late')::int>0 loaded")).rows).toEqual([{ loaded: true }]);
+    expect((await db.query("select jsonb_array_length(suite_commerce_report(30)->'channels') channels")).rows).toEqual([{ channels: 3 }]);
+    expect((await db.query("select jsonb_array_length(suite_pos_report(30)->'registers') registers")).rows).toEqual([{ registers: 2 }]);
+    expect((await db.query("select (suite_shipping_report(30)->'metrics'->>'late_pickups')::int pickups")).rows).toEqual([{ pickups: 1 }]);
+    expect((await db.query("select (suite_manufacturing_report(30)->'metrics'->>'blocked_jobs')::int jobs")).rows).toEqual([{ jobs: 1 }]);
+
     expect((await db.query("select po_number from supplier_purchase_history() where po_number='HBR-DEMO-PO-PARTIAL'")).rows).toHaveLength(1);
     const buyer = (await db.query<{id:string}>("select id from customers where name='Seabreeze Market (Sample)'")).rows[0].id;
     expect((await db.query<{store:string | null}>("select portal_storefront($1,'',0)->>'name' store", [buyer])).rows[0].store).toBe('Harborline Wholesale (Sample)');
@@ -1499,6 +1520,7 @@ describe('public warehouse demo sessions', () => {
     })]);
     expect((await db.query(`select quantity_on_hand from lots where lot_number='VISITOR-RECEIPT'`)).rows).toEqual([{quantity_on_hand:4}]);
     await login(visitorB);
+    await expect(db.query('select suite_analytics_report(30,$1)', [report.warehouses[0].warehouse_id])).rejects.toThrow('Choose an active warehouse');
     expect((await db.query(`select id from lots where lot_number='VISITOR-RECEIPT'`)).rows).toHaveLength(0);
 
     await owner();
@@ -1506,6 +1528,7 @@ describe('public warehouse demo sessions', () => {
     await db.query(`update tenant_billing set trial_ends_at=now()-interval '1 second' where tenant_id=$1`, [a]);
     await login(visitorA);
     expect((await db.query('select id from products')).rows).toHaveLength(0);
+    await expect(db.query('select suite_analytics_report(30)')).rejects.toThrow('An active analytics add-on is required');
     expect((await db.query('select product from list_suite_subscriptions() where enabled')).rows).toHaveLength(0);
     await owner();
     await db.exec('set role service_role');

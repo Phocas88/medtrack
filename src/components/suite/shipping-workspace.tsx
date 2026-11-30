@@ -18,12 +18,15 @@ type Freight = {
 };
 const equipment = [{ id: 'ltl', name: 'Less Than Truckload' }, { id: 'truckload', name: 'Truckload' }, { id: 'parcel', name: 'Parcel' }, { id: 'other', name: 'Other' }];
 
-export function ShippingWorkspace({ rules, loads, shipments, orders, locations, tenantId }: {
-  rules: Rule[]; loads: Freight[]; shipments: Option[]; orders: Option[]; locations: Option[]; tenantId: string;
+export function ShippingWorkspace({ rules, loads, shipments, orders, locations, tenantId, currency }: {
+  rules: Rule[]; loads: Freight[]; shipments: Option[]; orders: Option[]; locations: Option[]; tenantId: string; currency: string;
 }) {
   const { busy, run } = useWorkspaceAction();
+  const [loadFilter, setLoadFilter] = useState('');
   const [editRule, setEditRule] = useState<Rule>();
   const [editLoad, setEditLoad] = useState<Freight>();
+  const visibleLoads = loads.filter(load => !loadFilter || load.status === loadFilter);
+  const orderLabels = new Map(orders.map(item => [item.id, item.name]));
   const shipmentLabels = new Map(shipments.map(item => [item.id, item.name]));
   const assignedOrders = new Set(loads.filter(load => load.status === 'planned' && load.id !== editLoad?.id).flatMap(load => load.freight_load_orders.map(item => item.order_id)));
   const assigned = new Set(loads.filter(load => load.id !== editLoad?.id).flatMap(load => load.freight_load_shipments.map(item => item.shipment_id)));
@@ -33,6 +36,35 @@ export function ShippingWorkspace({ rules, loads, shipments, orders, locations, 
     }, 'Freight load updated.');
   }
   return <div className="space-y-4">
+    <Panel title="Dispatch Board" description="Review the latest 100 planned pickups and freight movements. Expand a manifest to see its orders and shipments.">
+      <Field label="Load Status"><select className={selectClass + ' max-w-xs'} value={loadFilter} onChange={event => setLoadFilter(event.target.value)}>
+        <option value="">All Load Statuses</option><option value="planned">Planned</option>
+        <option value="dispatched">Dispatched</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option>
+      </select></Field>
+      {visibleLoads.length ? <div className="grid gap-3 xl:grid-cols-2">{visibleLoads.map(load => <article key={load.id} className="space-y-3 rounded-lg border p-4">
+        <h3 className="font-semibold">FL-{load.load_number} · {load.carrier}</h3>
+        <p className="text-sm capitalize">{load.status} · {load.equipment.toUpperCase()}</p>
+        <Empty>{load.destination} · {new Date(load.planned_pickup).toLocaleString()} {load.estimated_cost != null && `· ${formatCurrency(load.estimated_cost, currency)}`}</Empty>
+        {load.tracking_reference && <p className="break-all text-sm">Carrier reference {load.tracking_reference}</p>}
+        <details className="text-sm"><summary className="cursor-pointer font-medium">{load.freight_load_orders.length} Planned Orders · {load.freight_load_shipments.length} Shipments</summary>
+          <ul className="ml-4 mt-2 list-disc">
+            {load.freight_load_orders.map(item => <li key={item.order_id}>Order · {orderLabels.get(item.order_id) ?? item.order_id}</li>)}
+            {load.freight_load_shipments.map(item => <li key={item.shipment_id}>Shipment · {shipmentLabels.get(item.shipment_id) ?? item.shipment_id}</li>)}
+          </ul>
+        </details>
+        {load.status === 'planned' && <>
+          <ActionForm className="flex flex-wrap items-end gap-2" onSubmit={data => changeLoad(load, 'dispatch', textField(data, 'reference'))}>
+            <Field label="PRO or Bill of Lading Number"><Input name="reference" required maxLength={120} /></Field>
+            <Submit busy={busy}>Mark Dispatched</Submit>
+          </ActionForm>
+          <div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy} type="button" onClick={() => { setEditLoad(load); document.getElementById('freight-planner')?.scrollIntoView({ block: 'start' }); }}>Edit Load</Button>
+            <Button size="sm" variant="outline" disabled={busy} type="button" onClick={() => {
+              if (window.confirm(`Cancel load FL-${load.load_number}?`)) changeLoad(load, 'cancel');
+            }}>Cancel Load</Button></div>
+        </>}
+        {load.status === 'dispatched' && <Button size="sm" disabled={busy} type="button" onClick={() => changeLoad(load, 'deliver')}>Mark Delivered</Button>}
+      </article>)}</div> : <Empty>No freight loads match this status.</Empty>}
+    </Panel>
     <Panel title="Carrier Routing" description="Recommend a carrier rate at label purchase based on destination, parcel weight, and delivery speed. Lower priority numbers are checked first.">
       <ActionForm key={editRule?.id ?? 'new'} className={formGrid} onSubmit={(data, form) => void run(async () => {
         const rule = {
@@ -70,6 +102,7 @@ export function ShippingWorkspace({ rules, loads, shipments, orders, locations, 
           }, 'Routing rule removed.')}>Remove</Button></span>
       </li>)}</ul> : <Empty>No carrier routing rules yet.</Empty>}
     </Panel>
+    <div id="freight-planner" className="scroll-mt-24">
     <Panel title={editLoad ? `Edit Load FL-${editLoad.load_number}` : 'Plan a Freight Load'} description="Plan pickup using orders awaiting shipment or add posted shipments to the load. Dispatch records the carrier reference.">
       <ActionForm key={editLoad?.id ?? 'new'} className={formGrid} onSubmit={(data, form) => void run(async () => {
         const pickup = new Date(textField(data, 'pickup'));
@@ -116,28 +149,7 @@ export function ShippingWorkspace({ rules, loads, shipments, orders, locations, 
       </ActionForm>
       <Link href="/ship" className="text-sm font-semibold text-primary underline">Open Shipments</Link>
     </Panel>
-    <Panel title="Dispatch Board">
-      {loads.length ? <div className="grid gap-3 xl:grid-cols-2">{loads.map(load => <article key={load.id} className="space-y-3 rounded-lg border p-4">
-        <h3 className="font-semibold">FL-{load.load_number} · {load.carrier}</h3>
-        <p className="text-sm capitalize">{load.status} · {load.equipment.toUpperCase()}</p>
-        <Empty>{load.destination} · {new Date(load.planned_pickup).toLocaleString()} {load.estimated_cost != null && `· ${formatCurrency(load.estimated_cost)}`}</Empty>
-        {load.tracking_reference && <p className="break-all text-sm">Carrier reference {load.tracking_reference}</p>}
-        <details className="text-sm"><summary className="cursor-pointer font-medium">{load.freight_load_orders.length} Planned Orders · {load.freight_load_shipments.length} Shipments</summary>
-          <ul className="ml-4 mt-2 list-disc">{load.freight_load_shipments.map(item => <li key={item.shipment_id}>{shipmentLabels.get(item.shipment_id) ?? item.shipment_id}</li>)}</ul>
-        </details>
-        {load.status === 'planned' && <>
-          <ActionForm className="flex flex-wrap items-end gap-2" onSubmit={data => changeLoad(load, 'dispatch', textField(data, 'reference'))}>
-            <Field label="PRO or Bill of Lading Number"><Input name="reference" required maxLength={120} /></Field>
-            <Submit busy={busy}>Mark Dispatched</Submit>
-          </ActionForm>
-          <div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy} type="button" onClick={() => setEditLoad(load)}>Edit Load</Button>
-            <Button size="sm" variant="outline" disabled={busy} type="button" onClick={() => {
-              if (window.confirm(`Cancel load FL-${load.load_number}?`)) changeLoad(load, 'cancel');
-            }}>Cancel Load</Button></div>
-        </>}
-        {load.status === 'dispatched' && <Button size="sm" disabled={busy} type="button" onClick={() => changeLoad(load, 'deliver')}>Mark Delivered</Button>}
-      </article>)}</div> : <Empty>No freight loads yet.</Empty>}
-    </Panel>
+    </div>
   </div>;
 }
 

@@ -10,28 +10,28 @@ import { createClient } from '@/lib/supabase/server';
 
 const addOnExamples = {
   purchasing: {
-    example: 'Review the approval threshold, then check the partial receipt for accepted rolls, damaged stock, and quantities still due.',
-    href: '/purchase-orders', action: 'Review purchase orders',
+    example: 'Work the approval and overdue queues. Open a split receipt to check accepted units, damage, and the outstanding balance.',
+    href: '/suite-workspace/purchasing?view=suppliers', action: 'Compare suppliers',
   },
   analytics: {
-    example: 'Open Sample Daily Operations, compare the two warehouses, and download the saved exception digest as a CSV.',
-    href: '/warehouse-comparison', action: 'Compare warehouses',
+    example: 'Review inventory, fulfillment, receiving, count accuracy, and floor activity. Switch warehouses or change the date range to compare periods.',
+    href: '/suite-workspace/analytics?view=fulfillment', action: 'Explore fulfillment KPIs',
   },
   commerce: {
-    example: 'Browse the Harborline Wholesale sample catalog. Adjust a customer volume price and review the order history.',
-    href: '/customer-portal', action: 'Review wholesale customers',
+    example: 'Compare wholesale, Shopify, and WooCommerce orders. See which products buyers can order, then set a customer quantity break.',
+    href: '/suite-workspace/commerce?view=catalog', action: 'Review catalog and pricing',
   },
   pos: {
-    example: 'Compare an open shift with a completed closeout. Use the Harborline Trade Counter and HBR-DEMO-KRAFT to try a sample cash checkout.',
-    href: '/pos', action: 'Open the trade counter',
+    example: 'Compare sales and cash drawers across two registers. Open a receipt and check its line items, or run a sample cash sale.',
+    href: '/suite-workspace/pos?view=receipts', action: 'Inspect transactions',
   },
   shipping: {
-    example: 'Compare planned and delivered freight loads, review the shipment manifest, and follow a returned carton into the delivery exception queue.',
-    href: '/delivery-exceptions', action: 'Review delivery exceptions',
+    example: 'Compare carrier outcomes, find shipments missing tracking, and follow a returned carton. Open the dispatch board to inspect freight manifests.',
+    href: '/suite-workspace/shipping?view=dispatch', action: 'Open the freight board',
   },
   manufacturing: {
-    example: 'Review the completed Small Parcel Starter Kit job for component quantities and costs. Compare it with the open jobs and their material shortages.',
-    href: '/kitting', action: 'See the bill of materials',
+    example: 'Open a work order to see projected component shortages and compare material, labor, and overhead costs on completed jobs.',
+    href: '/suite-workspace/manufacturing?view=materials', action: 'Check material requirements',
   },
 } satisfies Record<SuiteProductId, { example: string; href: string; action: string }>;
 
