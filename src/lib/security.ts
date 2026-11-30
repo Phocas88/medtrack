@@ -48,6 +48,7 @@ export function isPublicPage(path: string): boolean {
       "/demo/sample-order",
       "/shopify",
       "/support",
+      "/auth/reset",
       "/guide",
       "/plans",
       "/suite",

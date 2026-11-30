@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { safeRedirect } from '@/lib/security';
 import { createClient } from '@/lib/supabase/client';
+import { recoveryDestination, recoveryResetPath } from '@/lib/password-recovery';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,6 +26,8 @@ type LoginFormData = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [resetHref, setResetHref] = useState('/auth/reset');
+  useEffect(() => setResetHref(recoveryResetPath(recoveryDestination(new URLSearchParams(window.location.search)))), []);
 
   const {
     register,
@@ -103,7 +106,7 @@ export default function LoginPage() {
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Sign In
             </Button>
-            <Link href="/auth/reset" className="text-sm text-primary hover:underline">
+            <Link href={resetHref} className="text-sm text-primary hover:underline">
               Forgot password?
             </Link>
             <p className="text-center text-sm text-muted-foreground">

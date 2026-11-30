@@ -14,6 +14,7 @@ import { WarehouseAiPreview } from './warehouse-ai-preview';
 import { WarehouseStory } from './warehouse-story';
 import { InquiryForm } from './inquiry-form';
 import { PublicHeader } from '@/components/layout/public-header';
+import { RecoveryLinkRelay } from './recovery-link-relay';
 
 export const metadata: Metadata = {
   title: 'Invexiqs WMS | Warehouse management for growing distributors',
@@ -42,6 +43,7 @@ const secondary = 'inline-flex items-center justify-center gap-2 rounded-lg bord
 export default function HomePage() {
   return (
     <div className="bg-brand-white text-brand-charcoal [&_a:focus-visible]:outline [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-4">
+      <RecoveryLinkRelay />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-brand-white focus:p-3">Skip to content</a>
       <PublicHeader />
 

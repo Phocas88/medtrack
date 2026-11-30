@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -10,6 +10,17 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { InvexiqsLogo } from '@/components/ui/invexiqs-logo';
+import {
+  hasRecoveryQuery, readRecoveryLink, recoveryCompletePath, recoveryDestination, recoveryDestinationCookie,
+  recoveryResetPath, recoverySignInPath, type RecoveryDestination,
+} from '@/lib/password-recovery';
+import { establishRecoverySession } from '@/lib/recovery-session';
+
+const invalidLink = 'This reset link couldn’t be verified. Request a fresh link and open it in the same browser.';
+
+function destinationCookie(value: string, maxAge: number) {
+  document.cookie = `${recoveryDestinationCookie}=${value}; Path=/; Max-Age=${maxAge}; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
+}
 
 export default function ResetPasswordPage() {
   return (
@@ -22,10 +33,9 @@ export default function ResetPasswordPage() {
 function ResetForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const isCallback = searchParams.get('type') === 'recovery';
-  const portal = searchParams.get('portal');
-  const portalPath = portal === 'supplier' ? '/supplier-portal' : portal === 'customer' ? '/portal' : null;
-  const recoveryPath = `/auth/reset?type=recovery${portalPath ? `&portal=${portal}` : ''}`;
+  const [destination, setDestination] = useState(() => recoveryDestination(searchParams));
+  const [showRecovery, setShowRecovery] = useState(false);
+  const isCallback = showRecovery || hasRecoveryQuery(searchParams);
 
   const [email, setEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -34,52 +44,66 @@ function ResetForm() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [changed, setChanged] = useState(false);
-  const [recoveryReady, setRecoveryReady] = useState(false);
+  const [recoveredUser, setRecoveredUser] = useState<string | null>(null);
+  const attempt = useRef<{ destination: RecoveryDestination; result: Promise<string | null> } | null>(null);
   useEffect(() => {
-    if (!isCallback) return;
-    let active = true;
-    const supabase = createClient();
-    async function establishRecoverySession() {
-      const code = new URLSearchParams(window.location.search).get('code');
-      if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) { if (active) setError('This recovery link is invalid or expired. Request a new link.'); return; }
-        window.history.replaceState({}, '', recoveryPath);
-      }
-      // Initializes Supabase's hash-token detection for invitations using its default email template.
-      const { data, error } = await supabase.auth.getSession();
-      if (!active) return;
-      if (error || !data.session) setError('This recovery link is invalid or expired. Request a new link.');
-      else setRecoveryReady(true);
+    if (!attempt.current) {
+      const url = new URL(window.location.href);
+      const link = readRecoveryLink(url);
+      if (!link) return;
+      const prefix = recoveryDestinationCookie + '=';
+      const remembered = document.cookie.split(';').map(cookie => cookie.trim())
+        .find(cookie => cookie.startsWith(prefix))?.slice(prefix.length);
+      const target = recoveryDestination(url.searchParams, remembered);
+      const cleanPath = recoveryResetPath(target, true);
+      if (link.kind !== 'code') window.history.replaceState(window.history.state, '', cleanPath);
+      const result = link.kind === 'invalid' ? Promise.resolve(null) : establishRecoverySession(createClient().auth, link);
+      attempt.current = { destination: target, result: result.catch(() => null) };
     }
-    void establishRecoverySession();
+
+    const current = attempt.current;
+    setShowRecovery(true);
+    setDestination(current.destination);
+    let active = true;
+    void current.result.then(userId => {
+      if (!active) return;
+      window.history.replaceState(window.history.state, '', recoveryResetPath(current.destination, true));
+      destinationCookie('', 0);
+      if (userId) setRecoveredUser(userId);
+      else setError(invalidLink);
+    });
     return () => { active = false; };
-  }, [isCallback, recoveryPath]);
+  }, []);
 
 
   // Step 1: Request reset link
   const handleRequestReset = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    if (!email || loading) return;
     setLoading(true);
     setError(null);
 
-    const supabase = createClient();
-    const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}${recoveryPath}`,
-    });
-
-    setLoading(false);
-    if (resetErr) {
-      setError(resetErr.message);
-    } else {
-      setSent(true);
+    try {
+      destinationCookie(destination, 3600);
+      const { error: resetErr } = await createClient().auth.resetPasswordForEmail(email, {
+        redirectTo: new URL(recoveryResetPath(destination, true), window.location.origin).href,
+      });
+      if (resetErr) {
+        destinationCookie('', 0);
+        setError(resetErr.message);
+      } else setSent(true);
+    } catch {
+      destinationCookie('', 0);
+      setError('Couldn’t request a reset link. Try again shortly.');
+    } finally {
+      setLoading(false);
     }
   };
 
   // Step 2: Set new password (after clicking email link)
   const handleSetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || !recoveredUser) return;
     if (!newPassword || newPassword.length < 8) {
       setError('Password must be at least 8 characters');
       return;
@@ -91,15 +115,26 @@ function ResetForm() {
     setLoading(true);
     setError(null);
 
-    const supabase = createClient();
-    const { error: updateErr } = await supabase.auth.updateUser({ password: newPassword });
-
-    setLoading(false);
-    if (updateErr) {
-      setError(updateErr.message);
-    } else {
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: currentError } = await supabase.auth.getUser();
+      if (currentError || user?.id !== recoveredUser) {
+        setRecoveredUser(null);
+        setError(invalidLink);
+        return;
+      }
+      const { error: updateErr } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateErr) {
+        setError(updateErr.message);
+        return;
+      }
       setChanged(true);
-      setTimeout(() => router.push(portalPath ?? '/dashboard'), 2000);
+      router.replace(recoveryCompletePath(destination));
+      router.refresh();
+    } catch {
+      setError('Couldn’t change your password. Try again shortly.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -116,7 +151,7 @@ function ResetForm() {
               </div>
               <CardTitle className="text-xl">Check Your Email</CardTitle>
               <CardDescription>
-                We sent a password reset link to <strong>{email}</strong>. Click the link to set a new password.
+                Open the newest link sent to <strong>{email}</strong> in the browser you used to request it.
               </CardDescription>
             </>
           ) : changed ? (
@@ -125,12 +160,12 @@ function ResetForm() {
                 <CheckCircle2 className="h-6 w-6" />
               </div>
               <CardTitle className="text-xl">Password Changed</CardTitle>
-              <CardDescription>{portalPath ? 'Opening your portal…' : 'Opening your dashboard…'}</CardDescription>
+              <CardDescription>Opening your workspace…</CardDescription>
             </>
           ) : isCallback ? (
             <>
               <CardTitle className="text-xl">Set New Password</CardTitle>
-              <CardDescription>Enter your new password below.</CardDescription>
+              <CardDescription>{recoveredUser ? 'Enter your new password below.' : error ? 'Request a fresh reset link to continue.' : 'Checking your reset link…'}</CardDescription>
             </>
           ) : (
             <>
@@ -144,13 +179,13 @@ function ResetForm() {
           <form onSubmit={isCallback ? handleSetPassword : handleRequestReset}>
             <CardContent className="space-y-4">
               {error && (
-                <div className="flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+                <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
                   <AlertCircle className="h-4 w-4 shrink-0" />
                   {error}
                 </div>
               )}
 
-              {isCallback ? (
+              {isCallback && recoveredUser ? (
                 <div className="space-y-2">
                   <Label htmlFor="newPassword">New Password</Label>
                   <Input
@@ -174,7 +209,7 @@ function ResetForm() {
                     minLength={8}
                   />
                 </div>
-              ) : (
+              ) : !isCallback && (
                 <div className="space-y-2">
                   <Label htmlFor="email">Email Address</Label>
                   <Input
@@ -189,16 +224,22 @@ function ResetForm() {
               )}
             </CardContent>
             <CardFooter className="flex flex-col gap-3">
-              <Button type="submit" className="w-full" disabled={loading || (isCallback && !recoveryReady)}>
-                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {isCallback ? 'Set New Password' : 'Send Reset Link'}
-              </Button>
+              {isCallback && error && !recoveredUser ? (
+                <a href={recoveryResetPath(destination)} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">
+                  Request a new link
+                </a>
+              ) : (
+                <Button type="submit" className="w-full" disabled={loading || (isCallback && !recoveredUser)}>
+                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {isCallback ? 'Set New Password' : 'Send Reset Link'}
+                </Button>
+              )}
             </CardFooter>
           </form>
         )}
 
         <CardFooter className="justify-center">
-          <Link href="/auth/login" className="text-sm text-primary hover:underline">
+          <Link href={recoverySignInPath(destination)} className="text-sm text-primary hover:underline">
             Back to Sign In
           </Link>
         </CardFooter>
