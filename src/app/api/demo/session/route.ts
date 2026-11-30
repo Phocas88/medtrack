@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { after, NextResponse } from 'next/server';
-import { demoSessionDuration, demoSessionExpiry } from '@/lib/demo-session';
+import { demoNoticePath, demoProduct, demoSessionDuration, demoSessionExpiry, demoWorkspacePath } from '@/lib/demo-session';
 import { enforceRateLimit } from '@/lib/distributed-rate-limit';
 import { HttpError } from '@/lib/server-auth';
 import { createClient } from '@/lib/supabase/server';
@@ -19,14 +19,17 @@ export async function POST(request: Request) {
   }
   const go = (path: string) => new NextResponse(null, { status: 303, headers: { ...headers, Location: path } });
 
+  const form = await request.formData().catch(() => null);
+  const product = demoProduct(form?.get('product'));
+  const destination = demoWorkspacePath(product);
+
   try {
     const client = await createClient();
     const { data: { user } } = await client.auth.getUser();
     const expiry = demoSessionExpiry(user);
-    if (expiry && Date.parse(expiry) > Date.now()) return go('/dashboard');
-    const form = await request.formData().catch(() => null);
+    if (expiry && Date.parse(expiry) > Date.now()) return go(destination);
     if (user && !expiry) {
-      if (form?.get('switch') !== 'demo') return go('/demo?notice=signed-in');
+      if (form?.get('switch') !== 'demo') return go(demoNoticePath('signed-in', product));
     }
 
     const ip = (request.headers.get('x-vercel-forwarded-for') ?? request.headers.get('x-forwarded-for') ?? '')
@@ -52,19 +55,19 @@ export async function POST(request: Request) {
     }
     if (workspace.error || !workspace.data) {
       await service.auth.admin.deleteUser(demoUser.id);
-      if (workspace.error?.code === '53300') return go('/demo?notice=busy');
+      if (workspace.error?.code === '53300') return go(demoNoticePath('busy', product));
       throw workspace.error ?? new Error('Demo workspace initialization did not return an ID.');
     }
 
     const { error: signInError } = await client.auth.signInWithPassword({ email, password });
     if (signInError) throw signInError;
     const visit = form?.get('traffic_visit');
-    after(() => recordTrafficConversion(request, 'demo', '/demo', typeof visit === 'string' ? visit : null));
-    return go('/dashboard');
+    after(() => recordTrafficConversion(request, 'demo', product ? `/suite/${product}` : '/demo', typeof visit === 'string' ? visit : null));
+    return go(destination);
   } catch (error) {
-    if (error instanceof HttpError && error.status === 429) return go('/demo?notice=busy');
+    if (error instanceof HttpError && error.status === 429) return go(demoNoticePath('busy', product));
     const code = typeof error === 'object' && error && 'code' in error ? error.code : undefined;
     console.error('Public demo session creation failed', code);
-    return go('/demo?notice=unavailable');
+    return go(demoNoticePath('unavailable', product));
   }
 }

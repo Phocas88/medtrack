@@ -1489,19 +1489,42 @@ describe('public warehouse demo sessions', () => {
     expect((await db.query('select id from purchase_orders')).rows.length).toBeGreaterThan(5);
     expect((await db.query('select id from scan_tasks')).rows.length).toBeGreaterThan(5);
     const report = (await db.query<{
-      report: { metrics: Record<string, number>; trend: { shipments: number }[]; warehouses: { warehouse_id: string }[] };
+      report: {
+        metrics: Record<string, number | null>; previous: Record<string, number | null>;
+        trend: { day: string; shipments: number }[]; prior_trend: object[]; warehouses: { warehouse_id: string }[];
+        order_aging: { key: string; value: number }[];
+      };
     }>("select suite_analytics_report(30) report")).rows[0].report;
     expect(Object.keys(report.metrics)).toHaveLength(37);
     expect(report.metrics.units_shipped).toBeGreaterThan(0);
     expect(report.trend).toHaveLength(30);
     expect(report.trend.reduce((total, day) => total + day.shipments, 0)).toBe(report.metrics.shipments_posted);
     expect(report.warehouses).toHaveLength(2);
+    expect(report.prior_trend).toHaveLength(30);
+    for (const [previous, metrics] of [[false,report.metrics],[true,report.previous]] as const) {
+      for (const [metric, value] of Object.entries(metrics)) {
+        const { rows } = await db.query<{ result: { value: number | null; total: number; rows: unknown[] } }>(
+          'select suite_analytics_explore(30,null,$1,$2) result', [metric,previous]);
+        expect(rows[0].result.value, metric).toEqual(value);
+        expect(rows[0].result.rows.length).toBeLessThanOrEqual(40);
+      }
+    }
+    const chartDay = report.trend.find(day => day.shipments > 0)!;
+    const point = await db.query<{ result: { total: number; rows: { day: string }[] } }>(
+      "select suite_analytics_explore(30,null,'shipments_posted',false,$1,$1) result", [chartDay.day]);
+    expect(point.rows[0].result.total).toBe(chartDay.shipments);
+    expect(point.rows[0].result.rows.every(row => row.day===chartDay.day)).toBe(true);
+    const [age] = report.order_aging;
+    const band = await db.query<{ result: { total: number } }>(
+      "select suite_analytics_explore(30,null,'open_orders',false,null,null,$1) result",[age.key]);
+    expect(band.rows[0].result.total).toBe(age.value);
+
     await expect(db.query('select suite_analytics_report(1000)')).rejects.toThrow('Choose 7, 30, or 90 days');
     const selected = (await db.query<{ report: { metrics: Record<string, number>; trend: object[] } }>(
       'select suite_analytics_report(7,$1) report', [report.warehouses[0].warehouse_id],
     )).rows[0].report;
     expect(selected.trend).toHaveLength(7);
-    expect(selected.metrics.units_in_stock).toBeLessThan(report.metrics.units_in_stock);
+    expect(selected.metrics.units_in_stock).toBeLessThan(report.metrics.units_in_stock ?? 0);
 
     expect((await db.query("select (suite_purchasing_report(30)->'metrics'->>'late')::int>0 loaded")).rows).toEqual([{ loaded: true }]);
     expect((await db.query("select jsonb_array_length(suite_commerce_report(30)->'channels') channels")).rows).toEqual([{ channels: 3 }]);
@@ -1529,7 +1552,7 @@ describe('public warehouse demo sessions', () => {
     await db.query(`update tenant_billing set trial_ends_at=now()-interval '1 second' where tenant_id=$1`, [a]);
     await login(visitorA);
     expect((await db.query('select id from products')).rows).toHaveLength(0);
-    await expect(db.query('select suite_analytics_report(30)')).rejects.toThrow('An active analytics add-on is required');
+    await expect(db.query("select suite_analytics_explore(30,null,'inventory_value')")).rejects.toThrow('An active analytics add-on is required');
     expect((await db.query('select product from list_suite_subscriptions() where enabled')).rows).toHaveLength(0);
     await owner();
     await db.exec('set role service_role');

@@ -1,86 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Download, ChartNoAxesCombined } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import type { AnalyticsScope, DrillSelection } from '@/lib/analytics-explorer';
 import { exportToCSV } from '@/lib/csv';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import {
-  allAnalyticsMetrics, analyticsMetrics, suiteReportHref, type AnalyticsReport, type Metric, type ReportPeriod, type TrendDay,
+  allAnalyticsMetrics, analyticsMetrics, suiteReportHref, type AnalyticsReport, type ReportPeriod,
 } from '@/lib/suite-reports';
-import { cn } from '@/lib/utils';
-import { orderHref, reportDate, ReportKpis, ReportLink, ReportStatus, ReportTable, statusLabel } from './report-ui';
+import { AnalyticsDrill, useAnalyticsDrill } from './analytics-drill';
+import { AnalyticsBars, AnalyticsDistribution, AnalyticsKpis, AnalyticsTrend, reportSeries } from './analytics-charts';
+import { orderHref, reportDate, ReportLink, ReportStatus, ReportTable, statusLabel } from './report-ui';
 import { Panel, selectClass } from './workspace-controls';
-
-const shortDate = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
-
-type SeriesKey = Exclude<keyof TrendDay, 'day'>;
-type Series = { key: SeriesKey; name: string };
-const trendGroups = {
-  fulfillment: [{ key: 'orders', name: 'Orders Received' }, { key: 'shipments', name: 'Shipments Posted' }],
-  stock: [{ key: 'received_units', name: 'Units Received' }, { key: 'shipped_units', name: 'Units Shipped' }],
-  floor: [{ key: 'tasks', name: 'Tasks Completed' }, { key: 'counts', name: 'Counts Approved' }],
-} satisfies Record<string, Series[]>;
-
-function ActivityTrend({ title, days, series, name }: { title: string; days: TrendDay[]; series: Series[]; name: string }) {
-  const [showData, setShowData] = useState(false);
-  const [selected, setSelected] = useState<number>();
-  const interval = days.length > 32 ? 7 : days.length > 14 ? 2 : 1;
-  const points = Array.from({ length: Math.ceil(days.length / interval) }, (_, index) => {
-    const range = days.slice(index * interval, (index + 1) * interval);
-    return {
-      id: range[0].day,
-      label: interval === 1 ? shortDate.format(new Date(range[0].day)) :
-        `${shortDate.format(new Date(range[0].day))}–${shortDate.format(new Date(range.at(-1)!.day))}`,
-      values: series.map(item => range.reduce((sum, row) => sum + row[item.key], 0)),
-    };
-  });
-  const maximum = Math.max(1, ...points.flatMap(point => point.values));
-  const point = points[selected ?? points.length - 1];
-  return <Panel title={title} description={interval === 1 ? 'Daily activity in the selected period.' : `Activity grouped into ${interval}-day intervals.`}>
-    {point && <figure className="min-w-0 space-y-3">
-      <figcaption className="flex flex-wrap justify-between gap-2 text-sm">
-        <span className="font-semibold">{point.label}</span>
-        <span className="flex flex-wrap gap-x-4 gap-y-1">
-          {series.map((item, index) => <span key={item.key} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={cn('size-2.5 rounded-sm', index === 0 ? 'bg-primary' : 'bg-[hsl(18_78%_51%)]')} />
-            {item.name} <strong className="tabular-nums">{formatNumber(point.values[index])}</strong>
-          </span>)}
-        </span>
-      </figcaption>
-      <div className="grid h-32 min-w-0 gap-0.5 border-b sm:h-44 sm:gap-1" style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
-        {points.map((bucket, index) => <button type="button" key={bucket.id}
-          onClick={() => setSelected(index)} onFocus={() => setSelected(index)}
-          aria-label={`${bucket.label}, ${series.map((item, i) => `${item.name} ${bucket.values[i]}`).join(', ')}`}
-          aria-pressed={point.id === bucket.id}
-          className={cn('flex h-full min-w-0 items-end justify-center gap-px rounded-t-sm px-px hover:bg-muted', point.id === bucket.id && 'bg-muted')}>
-          {bucket.values.map((value, seriesIndex) => <span key={series[seriesIndex].key} aria-hidden="true"
-            className={cn('w-1/2 max-w-7 rounded-t-sm', seriesIndex === 0 ? 'bg-primary' : 'bg-[hsl(18_78%_51%)]')}
-            style={{ height: value ? `max(3px, ${value * 100 / maximum}%)` : 0 }} />)}
-        </button>)}
-      </div>
-      <div className="flex justify-between text-xs text-muted-foreground">
-        <span>{points[0].label}</span><span>{points.at(-1)?.label}</span>
-      </div>
-    </figure>}
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" size="sm" aria-expanded={showData} onClick={() => setShowData(value => !value)}>
-        {showData ? 'Hide Daily Totals' : 'View Daily Totals'}
-      </Button>
-      <Button type="button" variant="outline" size="sm" onClick={() => exportToCSV(days, name, [
-        { key: 'day', label: 'Date' }, ...series.map(item => ({ key: item.key, label: item.name })),
-      ])}><Download aria-hidden="true" className="mr-1.5 size-4" />Trend CSV</Button>
-    </div>
-    {showData && <ReportTable rows={days} name={name} emptyMessage="No activity in this period." columns={[
-      { key: 'day', label: 'Date', sortable: true, render: row => reportDate(row.day) },
-      ...series.map(item => ({ key: item.key, label: item.name, sortable: true })),
-    ]} />}
-  </Panel>;
-}
-
-function withLinks(metrics: Metric[], href: string) {
-  return metrics.map(metric => ({ ...metric, href: metric.href ?? href }));
-}
 
 type Section = keyof typeof analyticsMetrics;
 const labels: Record<Section, string> = { inventory: 'Inventory', fulfillment: 'Fulfillment', inbound: 'Inbound', floor: 'Counts & Labor' };
@@ -89,35 +22,56 @@ const summaryMetrics = ['inventory_value','stockout_skus','open_orders','orders_
 export function AnalyticsPerformance({ report, view, days, warehouse }: {
   report: AnalyticsReport; view: string; days: ReportPeriod; warehouse?: string;
 }) {
+  const router = useRouter();
+  const drill = useAnalyticsDrill();
   const [stockFilter, setStockFilter] = useState('all');
   const link = (tab: string, site = warehouse) => suiteReportHref('analytics', tab, days, site);
   const section = view === 'overview' ? null : view as Section;
-  const definitions = section ? withLinks(analyticsMetrics[section], '#report-details') :
-    allAnalyticsMetrics.filter(metric => summaryMetrics.includes(metric.id)).map(metric => ({
-      ...metric,
-      href: link(Object.keys(analyticsMetrics).find(key => analyticsMetrics[key as Section].some(item => item.id === metric.id)) ?? 'inventory'),
-    }));
+  const definitions = section ? analyticsMetrics[section] :
+    allAnalyticsMetrics.filter(metric => summaryMetrics.includes(metric.id));
+  const scope: AnalyticsScope = {
+    start: report.start, end: report.end, previous_start: report.previous_start, previous_end: report.previous_end,
+    currency: report.currency, previous: report.previous, days, warehouseId: warehouse,
+    warehouseName: report.warehouses.find(row => row.warehouse_id === warehouse)?.warehouse_name,
+  };
+  const metricLookup = new Map(allAnalyticsMetrics.map(metric => [metric.id,metric]));
+  function inspect(metricId: string, segment: DrillSelection['segment']) {
+    const metric = metricLookup.get(metricId);
+    if (metric) drill.open({ metric, segment });
+  }
   const relatedInventory = report.inventory.filter(row =>
     stockFilter === 'all' || row.state === stockFilter ||
     (stockFilter === 'expiring' && row.expiring > 0) || (stockFilter === 'restricted' && row.restricted > 0));
 
   return <div className="min-w-0 space-y-5">
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 bg-[#2e1944] p-4 text-white sm:p-5">
       <div className="min-w-0">
-        <h2 className="text-lg font-semibold">{section ? labels[section] : 'Operations Overview'}</h2>
-        <p className="text-xs text-muted-foreground">
-          {reportDate(report.start)} – {reportDate(report.end)} · Compared with {reportDate(report.previous_start)} – {reportDate(report.previous_end)}
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <ChartNoAxesCombined aria-hidden className="size-5 text-[#dcc3f5]" />{section ? labels[section] : 'Operations Overview'}
+        </h2>
+        <p className="mt-1.5 text-xs leading-relaxed text-[#efddfa]">
+          {reportDate(report.start)} – {reportDate(report.end)} · {scope.warehouseName ?? 'All warehouses'} · {report.time_zone}
         </p>
+        <p className="mt-1 text-xs text-[#efddfa]">Select a KPI or chart value to inspect its source records.</p>
       </div>
-      <Button size="sm" variant="outline" type="button" onClick={() => exportToCSV(definitions.map(metric => ({
-        Metric: metric.label, Value: report.metrics[metric.id], 'Previous period': report.previous[metric.id] ?? null,
-        'Period start': report.start, 'Period end': report.end, 'Warehouse scope': metricScope(metric.id, report, warehouse),
-        Currency: metric.format === 'money' ? report.currency : '',
-      })), 'invexiqs_analytics_kpis')}><Download aria-hidden="true" className="mr-1.5 size-4" />KPI CSV</Button>
-    </div>
-    <ReportKpis metrics={report.metrics} previous={report.previous} definitions={definitions} currency={report.currency} />
+      <Button size="sm" variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+        type="button" onClick={() => exportToCSV(definitions.map(metric => ({
+          Metric: metric.label, Value: report.metrics[metric.id], 'Previous period': report.previous[metric.id] ?? null,
+          'Period start': report.start, 'Period end': report.end, 'Warehouse scope': metricScope(metric.id, report, warehouse),
+          Currency: metric.format === 'money' ? report.currency : '',
+        })), 'invexiqs_analytics_kpis')}><Download aria-hidden className="mr-1.5 size-4" />KPI CSV</Button>
+    </section>
+    <AnalyticsKpis values={report.metrics} definitions={definitions} scope={scope} onDrill={drill.open} />
     {section === null && <>
-      <ActivityTrend key={report.start} title="Order & Shipment Activity" days={report.trend} series={trendGroups.fulfillment} name="order_shipment_activity" />
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
+        <AnalyticsTrend title="Order & Shipment Activity" days={report.trend} prior={report.prior_trend} series={reportSeries.orders} onDrill={drill.open} />
+        <AnalyticsBars title="Inventory Value by Warehouse" description="Select a site to filter the dashboard’s warehouse metrics."
+          format={value => formatCurrency(value,report.currency)}
+          items={report.warehouses.filter(row => row.warehouse_id).sort((a,b) => b.stock_value-a.stock_value).slice(0,8).map(row => ({
+            key: row.warehouse_id!, label: row.warehouse_name, value: row.stock_value, active: row.warehouse_id===warehouse,
+            onSelect: () => router.push(suiteReportHref('analytics','overview',days,row.warehouse_id===warehouse ? undefined : row.warehouse_id!)),
+          }))} />
+      </div>
       <Panel title="Warehouse Comparison">
         <ReportTable rows={report.warehouses.map(row => ({ ...row, id: row.warehouse_id ?? 'unassigned' }))}
           name="warehouse_comparison" emptyMessage="Add a warehouse to compare locations." columns={[
@@ -132,7 +86,13 @@ export function AnalyticsPerformance({ report, view, days, warehouse }: {
           ]} />
       </Panel>
     </>}
-    {section === 'inventory' && <div id="report-details" className="scroll-mt-24">
+    {section === 'inventory' && <>
+      <AnalyticsBars title="SKU Stock Condition" description="Select a condition to inspect the SKUs in that group."
+        items={report.stock_mix.map(slice => ({
+          ...slice, label: stockLabels[slice.key] ?? slice.key,
+          onSelect: () => inspect('active_products',{key:slice.key,label:stockLabels[slice.key] ?? slice.key}),
+        }))} />
+      <div id="report-details" className="scroll-mt-24">
       <Panel title="Inventory by SKU" description="Use the stock filters to see reorder risks, expiring inventory, or restricted lots. Usable units are shown before sales-order reservations. Up to 150 SKUs are listed, with exceptions first.">
         <label className="grid max-w-xs gap-1.5 text-sm font-medium">Stock Condition
           <select className={selectClass} value={stockFilter} onChange={event => setStockFilter(event.target.value)}>
@@ -141,7 +101,8 @@ export function AnalyticsPerformance({ report, view, days, warehouse }: {
           </select>
         </label>
         <ReportTable rows={relatedInventory} columns={[
-          { key: 'sku', label: 'SKU', sortable: true },
+          { key: 'sku', label: 'SKU', sortable: true,
+            render: row => <ReportLink href={`/products?record=${row.id}`}>{row.sku}</ReportLink> },
           { key: 'name', label: 'Product', sortable: true, className: 'min-w-40' },
           { key: 'state', label: 'Condition', render: row => <ReportStatus issue={row.state !== 'healthy'}>{stockLabels[row.state] ?? row.state}</ReportStatus> },
           { key: 'on_hand', label: 'On Hand', sortable: true },
@@ -153,9 +114,16 @@ export function AnalyticsPerformance({ report, view, days, warehouse }: {
         ]} searchKeys={['sku', 'name']} searchPlaceholder="Search SKUs or products" name="inventory_by_sku" emptyMessage="No inventory matches this condition."
         actions={<ReportLink href="/reorder">Open Reorder</ReportLink>} />
       </Panel>
-    </div>}
+    </div></>}
     {section === 'fulfillment' && <>
-      <ActivityTrend key={report.start} title="Order & Shipment Activity" days={report.trend} series={trendGroups.fulfillment} name="order_shipment_activity" />
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
+        <AnalyticsTrend title="Order & Shipment Activity" days={report.trend} prior={report.prior_trend} series={reportSeries.orders} onDrill={drill.open} />
+        <AnalyticsDistribution title="Open Order Aging"
+          items={Object.entries(ageBands).map(([key,label]) => ({
+            key,label,value:report.order_aging.find(slice => slice.key===key)?.value ?? 0,
+            onSelect: () => inspect('open_orders',{key,label}),
+          }))} />
+      </div>
       <div id="report-details" className="scroll-mt-24">
         <Panel title="Open Sales Orders" description="The oldest 150 confirmed or picking orders across the workspace.">
           <ReportTable rows={report.backlog} columns={[
@@ -170,7 +138,13 @@ export function AnalyticsPerformance({ report, view, days, warehouse }: {
       </div>
     </>}
     {section === 'inbound' && <>
-      <ActivityTrend key={report.start} title="Inbound & Outbound Units" days={report.trend} series={trendGroups.stock} name="inventory_flow" />
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
+        <AnalyticsTrend title="Inbound & Outbound Units" days={report.trend} prior={report.prior_trend} series={reportSeries.units} onDrill={drill.open} />
+        <AnalyticsBars title="Units Due by Supplier" description="Select a supplier to inspect its outstanding purchase orders."
+          items={report.inbound_by_supplier.map(slice => ({
+            ...slice, label: slice.label ?? 'Supplier', onSelect: () => inspect('units_on_order',{ key:slice.key,label:slice.label ?? 'Supplier' }),
+          }))} />
+      </div>
       <div id="report-details" className="scroll-mt-24">
         <Panel title="Open Purchase Orders" description="Up to 150 orders, starting with the earliest due dates.">
           <ReportTable rows={report.inbound} columns={[
@@ -184,11 +158,18 @@ export function AnalyticsPerformance({ report, view, days, warehouse }: {
       </div>
     </>}
     {section === 'floor' && <>
-      <ActivityTrend key={report.start} title="Floor Activity" days={report.trend} series={trendGroups.floor} name="floor_activity" />
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
+        <AnalyticsTrend title="Floor Activity" days={report.trend} prior={report.prior_trend} series={reportSeries.floor} onDrill={drill.open} />
+        <AnalyticsBars title="Open Tasks by Type" description="Select a process to inspect the work waiting on the floor."
+          items={report.task_mix.map(slice => {
+            const label = statusLabel(slice.key);
+            return {...slice,label,onSelect:() => inspect('open_tasks',{key:slice.key,label})};
+          })} />
+      </div>
       <div id="report-details" className="scroll-mt-24 space-y-4">
         <Panel title="Open Count Documents" description="Up to 150 counts by due date.">
           <ReportTable rows={report.counts} columns={[
-            { key: 'count_number', label: 'Document', render: row => <ReportLink href="/cycle-counts">{row.count_number}</ReportLink> },
+            { key: 'count_number', label: 'Document', render: row => <ReportLink href={`/cycle-counts?record=${row.id}`}>{row.count_number}</ReportLink> },
             { key: 'status', label: 'Status', render: row => <ReportStatus issue={row.status === 'pending_review'}>{statusLabel(row.status)}</ReportStatus> },
             { key: 'planned_date', label: 'Planned', sortable: true, render: row => reportDate(row.planned_date) },
             { key: 'checked', label: 'Counted Lines', sortable: true },
@@ -197,7 +178,7 @@ export function AnalyticsPerformance({ report, view, days, warehouse }: {
         </Panel>
         <Panel title="Open Floor Tasks" description="Up to 150 tasks ordered by priority and age.">
           <ReportTable rows={report.tasks} columns={[
-            { key: 'title', label: 'Task', className: 'min-w-44', render: row => <ReportLink href="/task-board">{row.title}</ReportLink> },
+            { key: 'title', label: 'Task', className: 'min-w-44', render: row => <ReportLink href={`/task-board?record=${row.id}`}>{row.title}</ReportLink> },
             { key: 'task_type', label: 'Type', render: row => <span className="capitalize">{statusLabel(row.task_type)}</span> },
             { key: 'status', label: 'Status', render: row => <ReportStatus>{statusLabel(row.status)}</ReportStatus> },
             { key: 'priority', label: 'Priority', sortable: true },
@@ -206,12 +187,15 @@ export function AnalyticsPerformance({ report, view, days, warehouse }: {
         </Panel>
       </div>
     </>}
+    <AnalyticsDrill scope={scope} {...drill.panel} />
   </div>;
 }
+
+const ageBands = { under_24: 'Under 24 hours', '24_to_48': '24–48 hours', over_48: 'Over 48 hours' };
 
 const stockLabels: Record<string, string> = { healthy: 'In stock', out: 'Out of stock', low: 'Low stock', expiring: 'Expiring', restricted: 'Restricted' };
 
 function metricScope(id: string, report: AnalyticsReport, warehouse?: string) {
-  if (!warehouse || (analyticsMetrics.fulfillment as Metric[]).some(metric => metric.id === id)) return 'All warehouses';
+  if (!warehouse || id === 'committed_units' || analyticsMetrics.fulfillment.some(metric => metric.id === id)) return 'All warehouses';
   return report.warehouses.find(row => row.warehouse_id === warehouse)?.warehouse_name ?? 'Selected warehouse';
 }

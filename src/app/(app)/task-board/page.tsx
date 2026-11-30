@@ -1,5 +1,6 @@
 'use client';
 
+import { RecordFilterNotice, useRecordFilter } from '@/components/workspace/record-filter';
 import { useEffect, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -77,6 +78,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export default function TaskBoardPage() {
+  const { recordId, clearRecord } = useRecordFilter();
   const { user, tenantId, role } = useAuth();
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [workers, setWorkers] = useState<DBUser[]>([]);
@@ -97,7 +99,7 @@ export default function TaskBoardPage() {
   const isManager = role === 'admin' || role === 'manager';
 
   const loadData = useCallback(async () => {
-    if (!tenantId) return;
+    if (!tenantId || recordId === undefined) return;
     const supabase = createClient();
 
     let query = supabase
@@ -108,7 +110,9 @@ export default function TaskBoardPage() {
       .order('created_at', { ascending: false })
       .limit(100);
 
-    if (statusFilter === 'active') {
+    if (recordId) {
+      query = query.eq('id', recordId);
+    } else if (statusFilter === 'active') {
       query = query.in('status', ['pending', 'assigned', 'in_progress']);
     } else if (statusFilter !== 'all') {
       query = query.eq('status', statusFilter);
@@ -122,7 +126,7 @@ export default function TaskBoardPage() {
     setTasks((taskRes.data as TaskRow[]) || []);
     setWorkers(workerRes.data || []);
     setLoading(false);
-  }, [tenantId, statusFilter]);
+  }, [tenantId, statusFilter, recordId]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -221,6 +225,7 @@ export default function TaskBoardPage() {
         <Card><CardContent className="pt-4 pb-3 text-center"><p className="text-2xl font-bold text-green-600">{completed}</p><p className="text-xs text-muted-foreground">Completed</p></CardContent></Card>
       </div>
 
+      {recordId && <RecordFilterNotice onClear={clearRecord} />}
       <Tabs defaultValue="tasks">
         <TabsList>
           <TabsTrigger value="tasks"><ClipboardList className="h-4 w-4 mr-1" /> Tasks</TabsTrigger>

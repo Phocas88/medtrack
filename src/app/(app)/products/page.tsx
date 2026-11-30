@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { RecordFilterNotice, useRecordFilter } from '@/components/workspace/record-filter';
+import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/components/providers/auth-provider";
 import { PageHeader } from "@/components/ui/page-header";
@@ -15,6 +16,7 @@ import { ProductDialog } from "./product-dialog";
 import type { Product } from "@/types/database";
 
 export default function ProductsPage() {
+  const { recordId, clearRecord } = useRecordFilter();
   const { tenantId } = useAuth();
   const [products, setProducts] = useState<
     (Product & { total_on_hand?: number; nearest_expiration?: string | null })[]
@@ -26,19 +28,19 @@ export default function ProductsPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
 
-  async function loadProducts() {
-    if (!tenantId) return;
+  const loadProducts = useCallback(async () => {
+    if (!tenantId || recordId === undefined) return;
     setLoading(true);
     setLoadError("");
     const supabase = createClient();
 
     // Get products with stock summary
-    const { data: prods, error: productError } = await supabase
+    const query = supabase
       .from("products")
       .select("*")
       .eq("tenant_id", tenantId)
-      .eq("is_archived", showArchived)
       .order("name");
+    const { data: prods, error: productError } = await (recordId ? query.eq("id", recordId) : query.eq("is_archived", showArchived));
 
     if (productError || !prods) {
       setProducts([]);
@@ -48,11 +50,12 @@ export default function ProductsPage() {
     }
 
     // Get stock summaries
-    const { data: stockData, error: stockError } = await supabase
+    const stockQuery = supabase
       .from("lots")
       .select("product_id, quantity_on_hand, expiration_date, status")
       .eq("tenant_id", tenantId)
       .eq("status", "active");
+    const { data: stockData, error: stockError } = await (recordId ? stockQuery.eq("product_id", recordId) : stockQuery);
 
     if (stockError) {
       setProducts([]);
@@ -83,11 +86,11 @@ export default function ProductsPage() {
 
     setProducts(enriched);
     setLoading(false);
-  }
+  }, [tenantId, showArchived, recordId]);
 
   useEffect(() => {
     loadProducts();
-  }, [tenantId, showArchived]);
+  }, [loadProducts]);
 
   async function handleArchive(product: Product) {
     const supabase = createClient();
@@ -195,6 +198,7 @@ export default function ProductsPage() {
         }
       />
 
+      {recordId && <RecordFilterNotice onClear={clearRecord} />}
       <DataTable
         data={products}
         columns={columns}

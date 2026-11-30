@@ -57,12 +57,12 @@ export const suiteMarketing = {
     }
   },
   "analytics": {
-    "headline": "See where stock moved across your warehouses.",
-    "description": "Find which products are driving activity, compare locations, and schedule reports around the way your team works.",
+    "headline": "Follow every warehouse KPI back to its source.",
+    "description": "Compare warehouse performance in interactive charts and open the orders, lots, counts, and tasks behind each number.",
     "features": [
-      "Filter historical inventory movements by warehouse, SKU, and date.",
-      "Build dashboards around the warehouse metrics your team uses.",
-      "Save daily or weekly reports and download the results as CSV."
+      "Track 37 warehouse KPIs across inventory, orders, receiving, counts, and floor work.",
+      "Compare periods and warehouses, then drill from a chart into its source records.",
+      "Save dashboards, schedule inventory reports, and export data to CSV."
     ],
     "example": {
       "title": "Inventory movement by SKU",

@@ -1,5 +1,6 @@
 'use client';
 
+import { RecordFilterNotice, useRecordFilter } from '@/components/workspace/record-filter';
 import { CountPlanner } from './count-planner';
 import { RecurringCounts } from './recurring-counts';
 import { AssignScanner } from './assign-scanner';
@@ -117,6 +118,7 @@ function statusLabel(s: string) {
 // ---------------------------------------------------------------------------
 
 export default function CycleCountsPage() {
+  const { recordId, clearRecord } = useRecordFilter();
   const { user, tenantId } = useAuth();
   const supabase = createClient();
 
@@ -174,8 +176,8 @@ export default function CycleCountsPage() {
   // =========================================================================
 
   const loadCounts = useCallback(async () => {
-    if (!tenantId) return;
-    const { data } = await supabase
+    if (!tenantId || recordId === undefined) return;
+    const query = supabase
       .from('cycle_counts')
       .select(`
         *,
@@ -190,10 +192,16 @@ export default function CycleCountsPage() {
       `)
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: false });
-    setCounts((data as CountWithDetails[]) || []);
+    const { data } = await (recordId ? query.eq('id', recordId) : query);
+    const items = (data as CountWithDetails[]) || [];
+    if (recordId && items[0]) {
+      const status = items[0].status;
+      setActiveTab(status === 'pending_review' ? 'review' : status === 'approved' || status === 'cancelled' ? 'history' : 'active');
+    }
+    setCounts(items);
     setPlanRevision(revision => revision + 1);
     setLoading(false);
-  }, [tenantId]);
+  }, [tenantId, recordId]);
 
   const loadLocations = useCallback(async () => {
     if (!tenantId) return;
@@ -985,6 +993,8 @@ export default function CycleCountsPage() {
         }
       />
 
+      {recordId && <RecordFilterNotice onClear={clearRecord} />}
+      {!recordId && <>
       <CountPlanner locations={locations} onCreated={loadCounts} revision={planRevision} />
       <RecurringCounts locations={locations} onGenerated={loadCounts} />
 
@@ -1000,6 +1010,8 @@ export default function CycleCountsPage() {
           description="Sum of absolute variances"
         />
       </div>
+
+      </>}
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>

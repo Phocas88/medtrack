@@ -1,3 +1,4 @@
+import type { AnalyticsSlice } from './analytics-explorer';
 import type { SuiteProductId } from './product-suite';
 
 export const reportPeriods = [7, 30, 90] as const;
@@ -85,7 +86,8 @@ export type WarehouseRow = { warehouse_id: string | null; warehouse_name: string
 
 export type AnalyticsReport = {
   start: string; end: string; previous_start: string; previous_end: string; time_zone: string; currency: string;
-  metrics: ReportValues; previous: ReportValues; trend: TrendDay[];
+  metrics: ReportValues; previous: ReportValues; trend: TrendDay[]; prior_trend: TrendDay[];
+  stock_mix: AnalyticsSlice[]; order_aging: AnalyticsSlice[]; inbound_by_supplier: AnalyticsSlice[]; task_mix: AnalyticsSlice[];
   inventory: InventoryRow[]; backlog: BacklogRow[]; inbound: InboundRow[]; counts: CountRow[]; tasks: TaskRow[];
   warehouses: WarehouseRow[];
 };

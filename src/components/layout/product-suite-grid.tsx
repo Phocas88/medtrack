@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { StartDemoButton } from '@/components/layout/start-demo-button';
 import { ArrowRight } from 'lucide-react';
 import { InvexiqsProductLogo } from '@/components/ui/invexiqs-product-logo';
 import { SUITE_ADD_ON_STATUS, suiteProducts } from '@/lib/product-suite';
@@ -18,9 +19,12 @@ export function ProductSuiteGrid({ className, headingLevel = 'h3' }: {
           <p className="text-sm font-semibold text-brand-royal-plum">{SUITE_ADD_ON_STATUS}</p>
         </div>
         <p className="flex-1 leading-relaxed text-brand-muted-gray">{suiteMarketing[product.slug].description}</p>
-        <Link href={`/suite/${product.slug}`} className="inline-flex w-fit items-center gap-2 font-semibold text-brand-royal-plum underline underline-offset-4">
-          Explore {product.name} <ArrowRight aria-hidden size={15} />
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <StartDemoButton product={product.slug} className="brand-cta min-h-11 px-3 py-2 text-sm">Try {product.name} Demo</StartDemoButton>
+          <Link href={`/suite/${product.slug}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-royal-plum underline underline-offset-4">
+            Explore {product.name} <ArrowRight aria-hidden size={14} />
+          </Link>
+        </div>
       </article>
     ))}
   </div>;

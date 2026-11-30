@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { demoProduct, demoWorkspacePath, demoNoticePath } from "@/lib/demo-session";
 import { safeRedirect, shopDomain, isPublicPage } from "@/lib/security";
 
 describe("redirect boundaries", () => {
@@ -9,6 +10,11 @@ describe("redirect boundaries", () => {
     "/\nLocation: evil",
   ])("rejects %s", (value) => {
     expect(safeRedirect(value)).toBe("/dashboard");
+  });
+  it("only launches known product demos and retains the product through account switching", () => {
+    expect(demoWorkspacePath(demoProduct("analytics"))).toBe("/suite-workspace/analytics");
+    expect(demoNoticePath("signed-in", demoProduct("analytics"))).toBe("/demo?notice=signed-in&product=analytics");
+    expect(demoWorkspacePath(demoProduct("//evil.test"))).toBe("/dashboard");
   });
   it("preserves internal scanner routes", () =>
     expect(safeRedirect("/scan/find?sku=123")).toBe("/scan/find?sku=123"));

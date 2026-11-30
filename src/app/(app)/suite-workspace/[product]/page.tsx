@@ -118,7 +118,7 @@ export default async function SuiteProductWorkspacePage({ params, searchParams }
     </nav>
     {!isWorkflow && <ReportFilters key={`${view}:${days}:${warehouse ?? ''}`} product={product.slug} view={view} days={days}
       warehouse={warehouse} warehouses={product.slug === 'analytics' ? warehouses : undefined}
-      note={product.slug === 'analytics' ? 'Today’s figures are in progress. Warehouse filters apply to inventory, inbound, counts, and floor work. Orders and shipments cover the whole workspace.'
+      note={product.slug === 'analytics' ? 'Today’s figures are in progress. Warehouse filters apply to inventory, inbound, counts, and floor work. Orders, shipments, and sales reservations cover the whole workspace.'
         : 'The period filters historical activity. Open work and current balances include older records.'} />}
     <ProductWorkspace db={db} slug={product.slug} tenantId={user.tenant_id} userId={user.id} admin={user.role === 'admin'}
       days={days} view={view} warehouse={warehouse} currency={currency} workspaceName={workspace?.name ?? 'Wholesale Storefront'} job={job} />
@@ -140,7 +140,7 @@ async function ProductWorkspace({ db, slug, tenantId, userId, admin, days, view,
         products={rows(products).map(item => ({ id: item.id, name: `${item.sku} · ${item.name}` }))} />;
     }
     const performance = report<AnalyticsReport>(db, slug, days, warehouse);
-    if (view !== 'dashboards') return <AnalyticsPerformance key={view} report={await performance} view={view} days={days} warehouse={warehouse} />;
+    if (view !== 'dashboards') return <AnalyticsPerformance key={`${view}:${days}:${warehouse ?? ''}`} report={await performance} view={view} days={days} warehouse={warehouse} />;
     const [dashboards, current, preferences, exports] = await Promise.all([
       db.from('analytics_dashboards').select('id,name,metrics').eq('tenant_id', tenantId).eq('user_id', userId).order('name'),
       performance,
@@ -149,7 +149,11 @@ async function ProductWorkspace({ db, slug, tenantId, userId, admin, days, view,
         .eq('csv_export', true).order('report_date', { ascending: false }).limit(30),
     ]);
     return <AnalyticsWorkspace tenantId={tenantId} userId={userId} dashboards={rows(dashboards)} metrics={current.metrics}
-      currency={current.currency} preference={record(preferences)} exports={rows(exports)} />;
+      scope={{
+        days, currency:current.currency, previous:current.previous,
+        start:current.start,end:current.end,previous_start:current.previous_start,previous_end:current.previous_end,
+        warehouseId:warehouse,warehouseName:current.warehouses.find(row => row.warehouse_id===warehouse)?.warehouse_name,
+      }} preference={record(preferences)} exports={rows(exports)} />;
   }
 
   if (slug === 'purchasing') {

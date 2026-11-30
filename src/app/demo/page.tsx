@@ -2,9 +2,13 @@ import RoleWalkthroughs from "./role-walkthroughs";
 import Link from "next/link";
 import { InvexiqsNavigationLogo } from "@/components/ui/invexiqs-logo";
 import { StartDemoButton } from "@/components/layout/start-demo-button";
+import { demoProduct } from "@/lib/demo-session";
+import { getSuiteProduct } from "@/lib/product-suite";
 
-export default async function DemoPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
-  const { notice } = await searchParams;
+export default async function DemoPage({ searchParams }: { searchParams: Promise<{ notice?: string; product?: string }> }) {
+  const { notice, product: requestedProduct } = await searchParams;
+  const product = demoProduct(requestedProduct);
+  const name = product && getSuiteProduct(product)?.name;
   const signedIn = notice === "signed-in";
   return (
     <div className="workspace-theme min-h-screen">
@@ -19,7 +23,7 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
             Product preview
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-heading">
-            See Invexiqs in action
+            {name ? `Try Invexiqs ${name}` : 'See Invexiqs in action'}
           </h1>
           <p className="mt-4 leading-relaxed text-muted-foreground">
             Open your own demo warehouse with sample orders, inventory, and all six Invexiqs add-ons. Browse the menus and try the workflows for two hours with no signup.
@@ -27,7 +31,7 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
         </div>
         {signedIn && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">You’re signed in. Switching to a demo will open a sample workspace in this browser.</p>}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <StartDemoButton className="brand-cta min-h-11 px-5 py-3 text-sm" switchWorkspace={signedIn}>
+          <StartDemoButton className="brand-cta min-h-11 px-5 py-3 text-sm" switchWorkspace={signedIn} product={product}>
             {signedIn ? "Switch to a demo workspace" : "Explore Live Demo"}
           </StartDemoButton>
           {signedIn && <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Return to my workspace</Link>}

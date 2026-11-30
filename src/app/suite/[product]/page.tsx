@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PublicFooter } from '@/components/layout/public-footer';
+import { StartDemoButton } from '@/components/layout/start-demo-button';
+import { Play } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/public-header';
 import { SuiteExample } from '@/components/layout/suite-showcase';
 import { InvexiqsProductLogo } from '@/components/ui/invexiqs-product-logo';
@@ -31,9 +33,13 @@ export default async function SuiteProductPage({ params }: Props) {
         <p className="text-balance text-2xl font-bold leading-tight tracking-tight text-brand-deep-plum">{story.headline}</p>
         <p className="max-w-lg leading-relaxed text-brand-muted-gray">{story.description}</p>
         <div className="flex flex-wrap items-center gap-4 pt-2">
-          <Link href="/auth/signup" className="brand-cta min-h-11 px-4 py-2">Create a prelaunch account</Link>
+          <StartDemoButton product={product.slug} className="brand-cta min-h-11 gap-2 px-4 py-2">
+            <Play aria-hidden size={16} /> Explore {product.name} Demo
+          </StartDemoButton>
+          <Link href="/auth/signup" className="font-semibold text-brand-royal-plum underline">Create a prelaunch account</Link>
           <Link href="/#contact" className="font-semibold text-brand-royal-plum underline">Ask about {product.name}</Link>
         </div>
+        <p className="text-sm text-brand-muted-gray">Sample warehouse data. No signup required.</p>
       </div>
       <SuiteExample product={product.slug} />
     </section>

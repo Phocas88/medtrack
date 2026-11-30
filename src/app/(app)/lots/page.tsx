@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { RecordFilterNotice, useRecordFilter } from '@/components/workspace/record-filter';
+import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/providers/auth-provider';
 import { PageHeader } from '@/components/ui/page-header';
@@ -19,6 +20,7 @@ import { LotDetailDialog } from './lot-detail-dialog';
 import type { Lot, LotStatus } from '@/types/database';
 
 export default function LotsPage() {
+  const { recordId, clearRecord } = useRecordFilter();
   const { tenantId } = useAuth();
   const [lots, setLots] = useState<Lot[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,8 +28,8 @@ export default function LotsPage() {
   const [selectedLot, setSelectedLot] = useState<Lot | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
-  async function loadLots() {
-    if (!tenantId) return;
+  const loadLots = useCallback(async () => {
+    if (!tenantId || recordId === undefined) return;
     const supabase = createClient();
     let query = supabase
       .from('lots')
@@ -35,16 +37,18 @@ export default function LotsPage() {
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: false });
 
-    if (statusFilter !== 'all') {
+    if (recordId) {
+      query = query.eq('id', recordId);
+    } else if (statusFilter !== 'all') {
       query = query.eq('status', statusFilter);
     }
 
     const { data } = await query;
     setLots((data as unknown as Lot[]) || []);
     setLoading(false);
-  }
+  }, [tenantId, statusFilter, recordId]);
 
-  useEffect(() => { loadLots(); }, [tenantId, statusFilter]);
+  useEffect(() => { loadLots(); }, [loadLots]);
 
   const columns: Column<Lot>[] = [
     { key: 'lot_number', label: 'Lot #', sortable: true },
@@ -109,6 +113,7 @@ export default function LotsPage() {
         }
       />
 
+      {recordId && <RecordFilterNotice onClear={clearRecord} />}
       <DataTable
         data={lots}
         columns={columns}

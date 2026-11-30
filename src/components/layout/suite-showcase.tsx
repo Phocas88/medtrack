@@ -4,6 +4,7 @@ import Link from 'next/link';
 import * as Tabs from '@radix-ui/react-tabs';
 import { ArrowRight, ChartNoAxesCombined, Check, ClipboardList, Factory, ScanBarcode, Store, Truck } from 'lucide-react';
 import { InvexiqsProductLogo } from '@/components/ui/invexiqs-product-logo';
+import { StartDemoButton } from './start-demo-button';
 import { suiteMarketing } from '@/lib/suite-marketing';
 import { suiteProducts, type SuiteProductId } from '@/lib/product-suite';
 
@@ -52,9 +53,12 @@ export function SuiteShowcase() {
                     <Check aria-hidden size={16} className="mt-0.5 shrink-0 text-brand-lilac" />{feature}
                   </li>)}
                 </ul>
-                <Link href={'/suite/' + slug} className="brand-cta min-h-11 px-4 py-2.5 text-sm focus-visible:outline-white">
-                  Explore {name} <ArrowRight aria-hidden size={16} />
-                </Link>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <StartDemoButton product={slug} className="brand-cta min-h-11 px-4 py-2.5 text-sm focus-visible:outline-white">
+                    Try {name} Demo <ArrowRight aria-hidden size={16} />
+                  </StartDemoButton>
+                  <Link href={'/suite/' + slug} className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">Explore {name}</Link>
+                </div>
               </div>
             </article>
           </Tabs.Content>

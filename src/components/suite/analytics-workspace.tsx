@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { allAnalyticsMetrics, analyticsMetrics, type ReportValues } from '@/lib/suite-reports';
-import { ReportKpis } from './report-ui';
+import type { AnalyticsScope } from '@/lib/analytics-explorer';
+import { AnalyticsDrill,useAnalyticsDrill } from './analytics-drill';
+import { AnalyticsKpis } from './analytics-charts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -15,10 +17,11 @@ type Dashboard = { id: string; name: string; metrics: string[] };
 type Preference = { cadence: string; email_delivery: boolean; csv_export: boolean };
 type Export = { export_id: string; report_date: string };
 
-export function AnalyticsWorkspace({ dashboards, metrics, preference, exports, tenantId, userId, currency }: {
+export function AnalyticsWorkspace({ dashboards, metrics, preference, exports, tenantId, userId, scope }: {
   dashboards: Dashboard[]; metrics: ReportValues; preference: Preference | null;
-  exports: Export[]; currency: string; tenantId: string; userId: string;
+  exports: Export[]; scope: AnalyticsScope; tenantId: string; userId: string;
 }) {
+  const drill = useAnalyticsDrill();
   const { busy, run } = useWorkspaceAction();
   const [selected, setSelected] = useState(dashboards[0]?.id ?? '');
   const active = dashboards.find(dashboard => dashboard.id === selected);
@@ -27,7 +30,7 @@ export function AnalyticsWorkspace({ dashboards, metrics, preference, exports, t
       <Field label="Dashboard">
         <SelectOption options={dashboards} placeholder="New dashboard" value={selected} onChange={event => setSelected(event.target.value)} />
       </Field>
-      <ReportKpis metrics={metrics} currency={currency} definitions={allAnalyticsMetrics.filter(metric =>
+      <AnalyticsKpis values={metrics} scope={scope} onDrill={drill.open} definitions={allAnalyticsMetrics.filter(metric =>
         active ? active.metrics.includes(metric.id) : ['inventory_value','orders_shipped','count_accuracy','late_purchase_orders'].includes(metric.id))} />
       <ActionForm key={active?.id ?? 'new'} className="space-y-3" onSubmit={(data, form) => void run(async () => {
         const name = textField(data, 'name');
@@ -83,5 +86,6 @@ export function AnalyticsWorkspace({ dashboards, metrics, preference, exports, t
       </li>)}</ul> : <Empty>CSV reports appear here after the next scheduled run.</Empty>}
       <Link href="/analytics-digests" className="text-sm font-semibold text-primary underline">View In-app Digest History</Link>
     </Panel>
+    <AnalyticsDrill scope={scope} {...drill.panel} />
   </div>;
 }
