@@ -11,6 +11,7 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
   const product = demoProduct(requestedProduct);
   const name = product && getSuiteProduct(product)?.name;
   const signedIn = notice === "signed-in";
+  const harborline = notice === "harborline";
   return (
     <div className="workspace-theme min-h-screen">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-card px-4 py-3 sm:px-6">
@@ -25,10 +26,10 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
             Product preview
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-heading">
-            {name ? `Try Invexiqs ${name}` : 'See Invexiqs in action'}
+            {name ? `Try Invexiqs ${name}` : harborline ? 'Start a Harborline demo' : 'See Invexiqs in action'}
           </h1>
           <p className="mt-4 leading-relaxed text-muted-foreground">
-            Open your own demo warehouse with sample orders, inventory, and all six Invexiqs add-ons. Browse the menus and try the workflows for two hours with no signup.
+            Open a fresh sample warehouse with orders, inventory, and all six Invexiqs add-ons for up to two hours. Each new demo starts with the original sample data.
           </p>
         </div>
         {signedIn && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">You’re signed in. Switching to a demo will open a sample workspace in this browser.</p>}

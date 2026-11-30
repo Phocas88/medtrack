@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { after, NextResponse } from 'next/server';
 import { demoNoticePath, demoProduct, demoSessionDuration, demoSessionExpiry, demoWorkspacePath } from '@/lib/demo-session';
+import { isHarborlineDemoAccount } from '@/lib/harborline-demo';
 import { enforceRateLimit } from '@/lib/distributed-rate-limit';
 import { HttpError } from '@/lib/server-auth';
 import { createClient } from '@/lib/supabase/server';
@@ -8,6 +9,11 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { recordTrafficConversion } from '@/lib/site-traffic-server';
 
 const headers = { 'Cache-Control': 'private, no-store' };
+
+async function endDemoWorkspace(userId: string) {
+  const { error } = await createServiceClient().rpc('end_demo_workspace', { p_user_id: userId });
+  if (error) console.error('Public demo workspace could not be ended', error.code);
+}
 
 export async function POST(request: Request) {
   const url = new URL(request.url);
@@ -29,12 +35,18 @@ export async function POST(request: Request) {
     const { data: { user } } = await client.auth.getUser();
     const expiry = demoSessionExpiry(user);
     if (exiting) {
-      if (expiry) await client.auth.signOut({ scope: 'local' });
+      if (user && expiry) {
+        try {
+          await endDemoWorkspace(user.id);
+        } finally {
+          await client.auth.signOut({ scope: 'local' });
+        }
+      }
       return go('/');
     }
-    if (expiry && Date.parse(expiry) > Date.now()) return go(destination);
-    if (user && !expiry) {
-      if (form?.get('switch') !== 'demo') return go(demoNoticePath('signed-in', product));
+    const harborline = isHarborlineDemoAccount(user?.email);
+    if (user && !expiry && !harborline && form?.get('switch') !== 'demo') {
+      return go(demoNoticePath('signed-in', product));
     }
 
     const ip = (request.headers.get('x-vercel-forwarded-for') ?? request.headers.get('x-forwarded-for') ?? '')
@@ -65,10 +77,14 @@ export async function POST(request: Request) {
     }
 
     const { error: signInError } = await client.auth.signInWithPassword({ email, password });
-    if (signInError) throw signInError;
+    if (signInError) {
+      await endDemoWorkspace(demoUser.id);
+      throw signInError;
+    }
+    if (user && expiry) after(() => endDemoWorkspace(user.id));
     const visit = form?.get('traffic_visit');
     after(() => recordTrafficConversion(request, 'demo', product ? `/suite/${product}` : '/demo', typeof visit === 'string' ? visit : null));
-    return go(destination);
+    return go(harborline && !product ? '/harborline-demo' : destination);
   } catch (error) {
     if (exiting) return go('/');
     if (error instanceof HttpError && error.status === 429) return go(demoNoticePath('busy', product));

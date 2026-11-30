@@ -120,6 +120,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    if (demoExpiresAt) {
+      await fetch('/api/demo/session', {
+        method: 'POST',
+        body: new URLSearchParams({ intent: 'exit' }),
+        redirect: 'manual',
+      }).catch(() => {});
+      window.location.replace('/');
+      return;
+    }
     const supabase = createClient();
     await supabase.auth.signOut();
     setUser(null);
@@ -129,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPreset('full');
     setDemoExpiresAt(null);
     setAccountEmail(null);
-    router.push(demoExpiresAt ? '/demo' : '/auth/login');
+    router.push('/auth/login');
     router.refresh();
   }, [demoExpiresAt, router]);
 

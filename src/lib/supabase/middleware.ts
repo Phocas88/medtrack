@@ -1,5 +1,6 @@
 import { isPublicPage, isScannerPath } from "@/lib/security";
-import { demoSessionExpiry } from "@/lib/demo-session";
+import { demoNoticePath, demoProduct, demoSessionExpiry } from "@/lib/demo-session";
+import { isHarborlineDemoAccount } from "@/lib/harborline-demo";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -43,6 +44,16 @@ export async function updateSession(request: NextRequest) {
     const restart = NextResponse.redirect(new URL("/demo?notice=expired", request.url));
     for (const cookie of supabaseResponse.cookies.getAll()) restart.cookies.set(cookie);
     return restart;
+  }
+  if (demoExpiry) {
+    supabaseResponse.headers.set("Cache-Control", "private, no-store");
+  }
+  if (isHarborlineDemoAccount(user?.email) && !pathname.startsWith("/auth/")) {
+    const prefix = "/suite-workspace/";
+    const product = pathname.startsWith(prefix) ? demoProduct(pathname.slice(prefix.length)) : undefined;
+    const start = NextResponse.redirect(new URL(demoNoticePath("harborline", product), request.url));
+    for (const cookie of supabaseResponse.cookies.getAll()) start.cookies.set(cookie);
+    return start;
   }
   const portalPath = pathname.startsWith('/supplier-portal') ? '/supplier-portal' : '/portal';
   const isPortalRoute = pathname === portalPath || pathname.startsWith(`${portalPath}/`);

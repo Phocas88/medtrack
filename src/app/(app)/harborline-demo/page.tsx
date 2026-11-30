@@ -153,7 +153,7 @@ export default async function HarborlineDemoPage() {
     <div className="space-y-7">
       <section aria-label="Harborline demo overview" className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
         <PageHeader title="Harborline Warehouse Demo"
-          description="Follow sample orders across purchasing, inventory, and fulfillment. Changes you make are saved in the Harborline test workspace."
+          description="Follow sample orders across purchasing, inventory, and fulfillment. Each new demo starts with the original orders and stock."
           actions={expiry ? undefined : <ExitToMainPage />} />
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {counts.map(({ label, count }) => (

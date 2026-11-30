@@ -1474,9 +1474,11 @@ describe('public warehouse demo sessions', () => {
     }
     await login(admin);
     await expect(db.query('select create_demo_workspace_with_reports($1)', [visitorA])).rejects.toThrow('permission denied');
+    await expect(db.query('select end_demo_workspace($1)', [visitorA])).rejects.toThrow('permission denied');
     await owner();
     await db.exec('set role service_role');
     await expect(db.query('select create_demo_workspace_with_reports($1)', [admin])).rejects.toThrow('Expected a server-provisioned demo identity');
+    expect((await db.query('select end_demo_workspace($1) ended', [admin])).rows).toEqual([{ended:false}]);
     const a = (await db.query<{id:string}>('select create_demo_workspace_with_reports($1) id', [visitorA])).rows[0].id;
     const b = (await db.query<{id:string}>('select create_demo_workspace_with_reports($1) id', [visitorB])).rows[0].id;
     expect(a).not.toEqual(b);
@@ -1543,13 +1545,24 @@ describe('public warehouse demo sessions', () => {
       product_id: carton, location_id: dock, quantity: 4, lot_number: 'VISITOR-RECEIPT', cost_at_receipt: 1.15,
     })]);
     expect((await db.query(`select quantity_on_hand from lots where lot_number='VISITOR-RECEIPT'`)).rows).toEqual([{quantity_on_hand:4}]);
+    const sampleOrder = 'HBR-DEMO-SO-AGING';
+    await db.query(`select ship_inventory(gen_random_uuid(),jsonb_build_object('order_id',id,'location_id',$1::uuid))
+      from sales_orders where order_number=$2`, [dock, sampleOrder]);
+    expect((await db.query('select status from sales_orders where order_number=$1', [sampleOrder])).rows).toEqual([{status:'shipped'}]);
     await login(visitorB);
     await expect(db.query('select suite_analytics_report(30,$1)', [report.warehouses[0].warehouse_id])).rejects.toThrow('Choose an active warehouse');
     expect((await db.query(`select id from lots where lot_number='VISITOR-RECEIPT'`)).rows).toHaveLength(0);
+    expect((await db.query('select status from sales_orders where order_number=$1', [sampleOrder])).rows).toEqual([{status:'confirmed'}]);
 
     await owner();
-    await db.query(`update demo_workspaces set expires_at=now()-interval '1 second' where tenant_id=$1`, [a]);
-    await db.query(`update tenant_billing set trial_ends_at=now()-interval '1 second' where tenant_id=$1`, [a]);
+    await db.exec('set role service_role');
+    expect((await db.query('select end_demo_workspace($1) ended', [visitorA])).rows).toEqual([{ended:true}]);
+    expect((await db.query('select end_demo_workspace($1) ended', [visitorA])).rows).toEqual([{ended:true}]);
+    await owner();
+    expect((await db.query(`select d.expires_at<=now() and
+      d.expires_at=(u.raw_app_meta_data->>'invexiqs_demo_until')::timestamptz ended
+      from demo_workspaces d join auth.users u on u.id=d.user_id where d.tenant_id=$1`, [a])).rows)
+      .toEqual([{ended:true}]);
     await login(visitorA);
     expect((await db.query('select id from products')).rows).toHaveLength(0);
     await expect(db.query("select suite_analytics_explore(30,null,'inventory_value')")).rejects.toThrow('An active analytics add-on is required');

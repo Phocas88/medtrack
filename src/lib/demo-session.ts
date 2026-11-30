@@ -15,7 +15,7 @@ export function demoWorkspacePath(product?: SuiteProductId) {
   return product ? `/suite-workspace/${product}` : '/dashboard';
 }
 
-export function demoNoticePath(notice: 'signed-in' | 'busy' | 'unavailable', product?: SuiteProductId) {
+export function demoNoticePath(notice: 'signed-in' | 'busy' | 'unavailable' | 'harborline', product?: SuiteProductId) {
   const params = new URLSearchParams({ notice });
   if (product) params.set('product', product);
   return `/demo?${params}`;
