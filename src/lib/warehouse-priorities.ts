@@ -1,53 +1,70 @@
 import 'server-only';
-import { allRows, type InventorySession } from '@/lib/inventory-assistant';
+import { allRows, relatedRow, type InventorySession } from '@/lib/inventory-assistant';
 
-// PostgREST returns to-one embeds as objects even on the untyped client.
-function relatedRow<T>(related: T | T[] | null | undefined): T | undefined {
-  return Array.isArray(related) ? related[0] : related ?? undefined;
+export type WarehouseQueue = {
+  id: 'orders' | 'receipts' | 'putaway' | 'counts' | 'lowStock' | 'expiry';
+  label: string;
+  href: string;
+  count: number;
+  records: { id: string; href?: string; label: string; detail: string }[];
+};
+
+const hour = 60 * 60 * 1000;
+
+function elapsedHours(now: Date, timestamp: string) {
+  return Math.max(0, Math.floor((now.getTime() - Date.parse(timestamp)) / hour));
 }
 
-export async function warehousePriorities({ db, tenant }: InventorySession) {
-  const now = Date.now();
-  const today = new Date(now).toISOString().slice(0, 10);
-  const aging = new Date(now - 24 * 3600000).toISOString();
-  const stale = new Date(now - 48 * 3600000).toISOString();
-  const [receipts, putaway, orders] = await Promise.all([
+export async function warehousePriorities({ db, tenant }: InventorySession, now = new Date()): Promise<WarehouseQueue[]> {
+  const today = now.toISOString().slice(0, 10);
+  const aging = new Date(now.getTime() - 24 * hour).toISOString();
+  const stale = new Date(now.getTime() - 48 * hour).toISOString();
+  const [receipts, putaway, orders, counts] = await Promise.all([
     db.from('purchase_orders').select('id, po_number, expected_date', { count: 'exact' })
-      .eq('tenant_id', tenant).in('status', ['sent', 'partial']).lt('expected_date', today)
+      .eq('tenant_id', tenant).in('status', ['approved', 'sent', 'partial']).lt('expected_date', today)
       .order('expected_date').order('id').limit(5),
-    db.from('scan_tasks').select('id, title, created_at, assignee:users!scan_tasks_assigned_to_fkey(full_name)', { count: 'exact' })
+    db.from('scan_tasks').select('id, title, created_at, assigned_to', { count: 'exact' })
       .eq('tenant_id', tenant).eq('task_type', 'putaway').in('status', ['pending', 'assigned', 'in_progress'])
       .lt('created_at', aging).order('created_at').order('id').limit(5),
     db.from('sales_orders').select('id, order_number, updated_at', { count: 'exact' })
       .eq('tenant_id', tenant).in('status', ['confirmed', 'picking'])
       .lt('updated_at', stale).order('updated_at').order('id').limit(5),
+    db.from('cycle_counts').select('id, count_number, planned_date, status', { count: 'exact' })
+      .eq('tenant_id', tenant).in('status', ['planned', 'in_progress', 'pending_review'])
+      .lt('planned_date', today).order('planned_date').order('id').limit(5),
   ]);
-  for (const result of [receipts, putaway, orders]) {
+  for (const result of [receipts, putaway, orders, counts]) {
     if (result.error) throw result.error;
   }
   return [
-    { label: 'Stalled orders', href: '/ship', count: orders.count ?? 0, records: (orders.data ?? []).map(row => ({
-      href: '/ship?order=' + row.id, label: row.order_number,
-      detail: 'Check the remaining lines and resolve picking or stock issues. Last updated ' + row.updated_at.slice(0, 10) + '.',
+    { id: 'orders', label: 'Stalled orders', href: '/ship', count: orders.count ?? 0, records: (orders.data ?? []).map(row => ({
+      id: row.id, href: '/ship?order=' + row.id, label: row.order_number,
+      detail: `${elapsedHours(now, row.updated_at)} h since last order update`,
     })) },
-    { label: 'Overdue receipts', href: '/purchase-orders', count: receipts.count ?? 0, records: (receipts.data ?? []).map(row => ({
-      href: '/purchase-orders?po=' + row.id, label: row.po_number,
-      detail: 'Check with the supplier or record the receipt. Expected ' + row.expected_date + '.',
+    { id: 'receipts', label: 'Overdue receipts', href: '/purchase-orders', count: receipts.count ?? 0, records: (receipts.data ?? []).map(row => ({
+      id: row.id, href: '/purchase-orders?po=' + row.id, label: row.po_number,
+      detail: 'Expected ' + row.expected_date,
     })) },
-    { label: 'Aging putaway', href: '/put-away', count: putaway.count ?? 0, records: (putaway.data ?? []).map(row => ({
-      href: '/put-away?review=' + row.id, label: row.title,
-      detail: 'Review the open putaway task. Created ' + row.created_at.slice(0, 10) + '. Owner: ' + (relatedRow(row.assignee)?.full_name ?? 'Unassigned') + '.',
+    { id: 'putaway', label: 'Aging putaway', href: '/put-away', count: putaway.count ?? 0, records: (putaway.data ?? []).map(row => ({
+      id: row.id, href: '/put-away?review=' + row.id, label: row.title,
+      detail: `${elapsedHours(now, row.created_at)} h open · ${row.assigned_to ? 'Assigned' : 'Unassigned'}`,
+    })) },
+    { id: 'counts', label: 'Overdue cycle counts', href: '/cycle-counts', count: counts.count ?? 0, records: (counts.data ?? []).map(row => ({
+      id: row.id, label: row.count_number,
+      detail: `Planned ${row.planned_date} · ${row.status.replaceAll('_', ' ')}`,
     })) },
   ];
 }
 
-export async function orderReadiness({ db, tenant }: InventorySession, orderNumber: string) {
-  const { data: order, error } = await db.from('sales_orders').select('id, order_number, status')
+export async function orderReadiness({ db, tenant }: InventorySession, orderNumber: string, now: Date) {
+  const { data: order, error } = await db.from('sales_orders').select('id, order_number, status, updated_at')
     .eq('tenant_id', tenant).ilike('order_number', orderNumber.replace(/[\\%_]/g, '\\$&'))
     .order('id').limit(2);
   if (error) throw error;
   if (!order || order.length !== 1) return null;
-  const [record] = order;
+  const [row] = order;
+  const record = { id: row.id, order_number: row.order_number, status: row.status,
+    hoursSinceUpdate: row.updated_at ? elapsedHours(now, row.updated_at) : null };
   const href = '/ship?order=' + record.id;
   if (!['confirmed', 'picking'].includes(record.status)) {
     return { ...record, href: null, lines: [] };
@@ -77,7 +94,7 @@ export async function orderReadiness({ db, tenant }: InventorySession, orderNumb
     });
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = now.toISOString().slice(0, 10);
   const results = [];
   const products = [...demand];
   for (let offset = 0; offset < products.length; offset += 10) {

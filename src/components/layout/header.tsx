@@ -26,7 +26,7 @@ const pageTitles: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/metrics": "Metrics",
   "/inventory-overview": "Inventory Overview",
-  "/inventory-assistant": "Inventory Assistant",
+  "/inventory-assistant": "Warehouse AI",
   "/replenishment": "Pick-Bin Replenishment",
   "/warehouse-followups": "Warehouse Follow-Ups",
   "/analytics": "Analytics",

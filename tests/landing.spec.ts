@@ -62,7 +62,7 @@ test('mobile navigation stays within the viewport', async ({ page }) => {
   await nav.getByRole('link', { name: 'Warehouse AI' }).click();
   await expect(page).toHaveURL(/#warehouse-ai$/);
   await expect(nav).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Ask your warehouse AI assistant' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Know what needs attention before it slows the shift.' })).toBeInViewport();
   await menu.click();
   await nav.getByRole('link', { name: 'Integrations' }).click();
   await expect(page).toHaveURL(/#integrations$/);
@@ -263,10 +263,23 @@ test('AI examples and floating help remain usable on a phone', async ({ page }) 
   await page.goto('/');
   const launcher = page.getByRole('button', { name: 'Ask Invexiqs' });
   const initial = await launcher.boundingBox();
-  await page.getByRole('button', { name: 'Shift priorities' }).click();
-  await expect(page.getByText(/Review SO-1046 first/)).toBeVisible();
+  const preview = page.getByRole('article', { name: 'Sample Warehouse AI answers' });
+  await preview.getByRole('button', { name: 'Order readiness' }).click();
+  await expect(preview.getByText(/leaving 12 units to source/)).toBeVisible();
+  await preview.getByRole('button', { name: 'Stock and bins' }).click();
+  await expect(preview.getByText(/North Warehouse records a balance of 12/)).toBeVisible();
+  await preview.getByRole('button', { name: 'Shift briefing' }).click();
+  await expect(preview.getByText('53 h since last update', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const scrolled = await launcher.boundingBox();
   expect(scrolled?.y).toBe(initial?.y);
   await launcher.click();
   await expect(page.getByRole('dialog', { name: 'Ask Invexiqs' })).toBeVisible();
+});
+
+test('Warehouse AI sends a visitor to sign in and keeps the return destination', async ({ page }) => {
+  await page.goto('/#warehouse-ai');
+  await page.getByRole('link', { name: 'Sign in to Warehouse AI' }).click();
+  await expect(page).toHaveURL(/\/auth\/login\?redirect=%2Finventory-assistant$/);
+  await expect(page.getByRole('textbox', { name: /warehouse question/i })).toHaveCount(0);
 });

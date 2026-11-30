@@ -51,6 +51,7 @@ import {
   ChevronDown,
   Tag,
   Star,
+  Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { isReleasedRoute } from "@/lib/release-scope";
@@ -95,7 +96,7 @@ const navSections: NavSection[] = [
       { label: "Invexiqs Suite", href: "/suite-workspace", icon: Layers },
       { label: "Metrics", href: "/metrics", icon: BarChart3 },
       { label: "Inventory Overview", href: "/inventory-overview", icon: Package },
-      { label: "Inventory Assistant", href: "/inventory-assistant", icon: BarChart3 },
+      { label: "Warehouse AI", href: "/inventory-assistant", icon: Sparkles },
       { label: "Analytics", href: "/analytics", icon: TrendingUp },
     ],
   },
@@ -227,12 +228,14 @@ function CollapsibleNavSection({
   pathname,
   enabledModules,
   favorites,
+  showWarehouseAi,
   onToggleFavorite,
 }: {
   section: NavSection;
   pathname: string;
   enabledModules?: Record<string, boolean>;
   favorites?: string[];
+  showWarehouseAi: boolean;
   onToggleFavorite?: (href: string) => void;
 }) {
   const hasModuleConfig =
@@ -240,6 +243,7 @@ function CollapsibleNavSection({
 
   const filteredItems = section.items.filter((item) => {
     if (!isReleasedRoute(item.href)) return false;
+    if (item.href === "/inventory-assistant" && !showWarehouseAi) return false;
     if (!item.module) return true;
     if (!hasModuleConfig) return true;
     return enabledModules![item.module] === true;
@@ -338,7 +342,7 @@ function useFavorites() {
 
 function SidebarContent() {
   const pathname = usePathname();
-  const { user, enabledModules, role, preset, signOut } = useAuth();
+  const { user, enabledModules, role, preset, signOut, demoExpiresAt } = useAuth();
   const { favorites, toggle: toggleFavorite } = useFavorites();
 
   const initials =
@@ -357,7 +361,7 @@ function SidebarContent() {
         isSectionVisible(section.title, preset),
     )
     .flatMap((s) => s.items)
-    .filter((item) => isReleasedRoute(item.href));
+    .filter((item) => isReleasedRoute(item.href) && (item.href !== "/inventory-assistant" || !demoExpiresAt));
   const favoriteItems = favorites
     .map((href) => allItems.find((i) => i.href === href))
     .filter(Boolean) as NavItem[];
@@ -417,6 +421,7 @@ function SidebarContent() {
               pathname={pathname}
               enabledModules={enabledModules}
               favorites={favorites}
+              showWarehouseAi={!demoExpiresAt}
               onToggleFavorite={toggleFavorite}
             />
           ))}
@@ -466,7 +471,7 @@ function SidebarContent() {
 
 export function WorkspaceNavigation() {
   const pathname = usePathname();
-  const { role, preset, enabledModules } = useAuth();
+  const { role, preset, enabledModules, demoExpiresAt } = useAuth();
   const hasModuleConfig = Object.keys(enabledModules || {}).length > 0;
   const sections = navSections.filter(
     (section) =>
@@ -490,6 +495,7 @@ export function WorkspaceNavigation() {
           const items = section.items.filter(
             (item) =>
               isReleasedRoute(item.href) &&
+              (item.href !== "/inventory-assistant" || !demoExpiresAt) &&
               (!item.module ||
                 !hasModuleConfig ||
                 enabledModules?.[item.module]),

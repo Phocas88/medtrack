@@ -23,8 +23,7 @@ const reply = (data: unknown, status = 200) => NextResponse.json(data, {
 export async function POST(request: Request) {
   if (request.headers.get('sec-fetch-site') === 'cross-site') return reply({ error: 'Forbidden.' }, 403);
   try {
-    const session = await inventorySession();
-    if (!session) return reply({ error: 'Warehouse manager access is required.' }, 403);
+    const session = await inventorySession({ allowDemo: true });
     await enforceRateLimit('receiving-discrepancy-draft', session.userId, 8);
     const input = requestSchema.safeParse(await request.json().catch(() => null));
     if (!input.success) return reply({ error: 'Enter valid discrepancy quantities first.' }, 400);

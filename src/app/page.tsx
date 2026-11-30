@@ -17,7 +17,7 @@ import { PublicHeader } from '@/components/layout/public-header';
 
 export const metadata: Metadata = {
   title: 'Invexiqs WMS | Warehouse management for growing distributors',
-  description: 'Manage stock by bin and lot with Invexiqs WMS. Explore connected Purchasing, Analytics, Commerce, POS, Shipping, and Manufacturing add-ons and try the warehouse demo.',
+  description: 'Track inventory by bin and lot, investigate order shortages with Warehouse AI, and explore the Invexiqs WMS live demo and six connected add-ons.',
   alternates: { canonical: '/' },
 };
 
@@ -75,6 +75,7 @@ export default function HomePage() {
               </div>
               <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm">
                 <Link href="#suite" className="inline-flex items-center gap-1.5 font-semibold text-white underline underline-offset-4">Explore the add-ons <ArrowRight aria-hidden size={14} /></Link>
+                <Link href="#warehouse-ai" className="font-semibold text-brand-lavender underline underline-offset-4">See Warehouse AI in action</Link>
                 <Link href="#platforms" className="font-semibold text-brand-lavender underline underline-offset-4">Get the app</Link>
                 <Link href="#contact" className="font-semibold text-brand-lavender underline underline-offset-4">Request a guided pilot</Link>
               </div>
@@ -143,12 +144,33 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="warehouse-ai" className="border-t border-brand-border-gray bg-brand-warm-cream">
-          <div className="mx-auto grid max-w-7xl gap-8 px-5 py-14 md:grid-cols-2 lg:px-8 lg:py-16">
-            <div>
-              <Sparkles aria-hidden className="mb-4 text-brand-royal-plum" />
-              <h2 className="text-3xl font-bold tracking-tight text-brand-deep-plum">Ask your warehouse AI assistant</h2>
-              <p className="mt-3 max-w-md leading-relaxed text-brand-muted-gray">Ask why an order is stuck, where to find stock, or what your shift should handle first. The read-only assistant uses warehouse records to surface quantities, bins, and the next thing to check.</p>
+        <section id="warehouse-ai" aria-labelledby="warehouse-ai-title"
+          className="border-y border-brand-deep-plum bg-brand-deep-plum bg-[radial-gradient(ellipse_at_top_right,#5a2d7c_0%,transparent_72%)] text-white">
+          <div className="mx-auto grid max-w-7xl items-center gap-8 px-5 py-12 sm:py-14 lg:grid-cols-[.85fr_1.15fr] lg:gap-12 lg:px-8 lg:py-20">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-sm font-semibold text-brand-lilac"><Sparkles aria-hidden size={18} /> Invexiqs Warehouse AI</p>
+              <h2 id="warehouse-ai-title" className="mt-3 max-w-xl text-balance text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl">
+                Know what needs attention before it slows the shift.
+              </h2>
+              <p className="mt-4 max-w-lg text-base leading-relaxed text-brand-lavender">
+                Ask what’s blocking a shipment or what needs attention first. Get a read-only answer backed by your warehouse records, with the next checks and links to follow up.
+              </p>
+              <ul className="mt-6 space-y-3 text-sm leading-relaxed text-brand-lavender">
+                <li className="flex gap-3"><ClipboardCheck size={19} aria-hidden className="mt-0.5 shrink-0 text-brand-lilac" />
+                  <span><strong className="text-white">Brief the next shift.</strong> Bring stalled orders, aging putaway, overdue receipts and counts, low stock, and expiring lots into one briefing.</span>
+                </li>
+                <li className="flex gap-3"><Truck size={19} aria-hidden className="mt-0.5 shrink-0 text-brand-lilac" />
+                  <span><strong className="text-white">Explain the shortage.</strong> See how many units are needed, what’s available to the order, and what’s reserved elsewhere.</span>
+                </li>
+                <li className="flex gap-3"><MapPin size={19} aria-hidden className="mt-0.5 shrink-0 text-brand-lilac" />
+                  <span><strong className="text-white">Find the stock.</strong> Check a SKU’s warehouse, bin balance, lot, and expiry, then ask a follow-up about the same record.</span>
+                </li>
+              </ul>
+              <Link href="/inventory-assistant" prefetch={false}
+                className={primary + ' mt-7 inline-flex [&:focus-visible]:outline-white'}>
+                Sign in to Warehouse AI <ArrowRight aria-hidden size={17} />
+              </Link>
+              <p className="mt-3 text-sm text-brand-lavender">Available to warehouse managers and administrators in their signed-in workspace.</p>
             </div>
             <WarehouseAiPreview />
           </div>
