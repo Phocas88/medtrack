@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
+import { ExitToMainPage } from '@/components/layout/demo-workspace-banner';
 import { InvexiqsProductLogo } from '@/components/ui/invexiqs-product-logo';
 import { PageHeader } from '@/components/ui/page-header';
 import { harborlineDemoSlug, isHarborlineDemoAccount } from '@/lib/harborline-demo';
@@ -151,7 +152,9 @@ export default async function HarborlineDemoPage() {
   return (
     <div className="space-y-7">
       <section aria-label="Harborline demo overview" className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
-        <PageHeader title="Harborline Warehouse Demo" description="Follow sample orders across purchasing, inventory, and fulfillment. Changes you make are saved in the Harborline test workspace." />
+        <PageHeader title="Harborline Warehouse Demo"
+          description="Follow sample orders across purchasing, inventory, and fulfillment. Changes you make are saved in the Harborline test workspace."
+          actions={expiry ? undefined : <ExitToMainPage />} />
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {counts.map(({ label, count }) => (
             <div key={label} className="min-w-0 rounded-lg border bg-background px-3 py-2">

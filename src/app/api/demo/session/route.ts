@@ -20,6 +20,7 @@ export async function POST(request: Request) {
   const go = (path: string) => new NextResponse(null, { status: 303, headers: { ...headers, Location: path } });
 
   const form = await request.formData().catch(() => null);
+  const exiting = form?.get('intent') === 'exit';
   const product = demoProduct(form?.get('product'));
   const destination = demoWorkspacePath(product);
 
@@ -27,6 +28,10 @@ export async function POST(request: Request) {
     const client = await createClient();
     const { data: { user } } = await client.auth.getUser();
     const expiry = demoSessionExpiry(user);
+    if (exiting) {
+      if (expiry) await client.auth.signOut({ scope: 'local' });
+      return go('/');
+    }
     if (expiry && Date.parse(expiry) > Date.now()) return go(destination);
     if (user && !expiry) {
       if (form?.get('switch') !== 'demo') return go(demoNoticePath('signed-in', product));
@@ -65,6 +70,7 @@ export async function POST(request: Request) {
     after(() => recordTrafficConversion(request, 'demo', product ? `/suite/${product}` : '/demo', typeof visit === 'string' ? visit : null));
     return go(destination);
   } catch (error) {
+    if (exiting) return go('/');
     if (error instanceof HttpError && error.status === 429) return go(demoNoticePath('busy', product));
     const code = typeof error === 'object' && error && 'code' in error ? error.code : undefined;
     console.error('Public demo session creation failed', code);

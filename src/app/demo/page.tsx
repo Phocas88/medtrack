@@ -2,6 +2,7 @@ import RoleWalkthroughs from "./role-walkthroughs";
 import Link from "next/link";
 import { InvexiqsNavigationLogo } from "@/components/ui/invexiqs-logo";
 import { StartDemoButton } from "@/components/layout/start-demo-button";
+import { ExitToMainPage } from "@/components/layout/demo-workspace-banner";
 import { demoProduct } from "@/lib/demo-session";
 import { getSuiteProduct } from "@/lib/product-suite";
 
@@ -12,10 +13,11 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
   const signedIn = notice === "signed-in";
   return (
     <div className="workspace-theme min-h-screen">
-      <header className="flex items-center justify-between border-b bg-card px-6 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-card px-4 py-3 sm:px-6">
         <Link href="/" aria-label="Invexiqs home">
           <InvexiqsNavigationLogo />
         </Link>
+        <ExitToMainPage />
       </header>
       <main className="mx-auto max-w-3xl space-y-8 px-6 py-16">
         <div>

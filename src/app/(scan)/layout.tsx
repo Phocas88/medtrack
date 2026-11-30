@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, LogOut, Wifi, WifiOff, ClipboardList, Search, BarChart3 } from 'lucide-react';
 import { WorkspaceLogo } from '@/components/ui/workspace-logo';
 import { Button } from '@/components/ui/button';
+import { DemoWorkspaceBanner } from '@/components/layout/demo-workspace-banner';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -63,13 +64,14 @@ function ScannerShell({ children }: { children: React.ReactNode }) {
             {posAccess && <Link href="/pos" className="rounded-md px-2 py-2 text-sm font-semibold text-white hover:bg-white/10">Register</Link>}
             <OnlineIndicator />
             <span className="hidden max-w-40 truncate text-xs text-brand-lavender sm:inline">{user.full_name}</span>
-            <Button variant="ghost" className="size-11 p-0 text-brand-lavender hover:bg-white/10 hover:text-white"
+            {!demoExpiresAt && <Button variant="ghost" className="size-11 p-0 text-brand-lavender hover:bg-white/10 hover:text-white"
               aria-label="Sign out" onClick={() => void signOut()}>
               <LogOut aria-hidden className="size-4" />
-            </Button>
+            </Button>}
           </div>
         </div>
       </header>
+      {demoExpiresAt && <DemoWorkspaceBanner />}
 
       <main className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">
         {children}

@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { ExitToMainPage } from '@/components/layout/demo-workspace-banner';
 import { PageHeader } from '@/components/ui/page-header';
 import { createClient } from '@/lib/supabase/server';
 import { demoSessionExpiry } from '@/lib/demo-session';
@@ -23,7 +24,10 @@ export default async function SupplierPortalPage() {
   }
   return <main className="mx-auto max-w-5xl space-y-6 px-4 py-7 sm:px-6">
     <PageHeader title="Supplier Portal" product="purchasing" description="View purchase orders and receiving progress across your accounts." actions={
-      demoSessionExpiry(user) ? <Link href="/suite-workspace/purchasing" className="inline-flex min-h-11 items-center font-semibold text-primary underline">Back to Purchasing</Link> : <form action={async () => {
+      demoSessionExpiry(user) ? <>
+        <Link href="/suite-workspace/purchasing" className="inline-flex min-h-11 items-center font-semibold text-primary underline">Back to Purchasing</Link>
+        <ExitToMainPage endDemo />
+      </> : <form action={async () => {
         'use server';
         const currentDb = await createClient();
         await currentDb.auth.signOut();

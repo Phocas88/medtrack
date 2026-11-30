@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
+import { DemoWorkspaceBanner } from '@/components/layout/demo-workspace-banner';
 import { LogOut, Loader2 } from 'lucide-react';
 import { InvexiqsLogo } from '@/components/ui/invexiqs-logo';
 import { PortalContext, type CustomerInfo } from './portal-context';
@@ -104,6 +105,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               </Button>}
             </div>
           </div>
+          {account.demo && <DemoWorkspaceBanner />}
         </header>
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>

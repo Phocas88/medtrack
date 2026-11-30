@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { ArrowLeft, LogOut, User } from 'lucide-react';
 import { WorkspaceLogo } from '@/components/ui/workspace-logo';
 import { Button } from '@/components/ui/button';
+import { DemoWorkspaceBanner } from '@/components/layout/demo-workspace-banner';
 
 function POSShell({ children }: { children: React.ReactNode }) {
   const { user, loading, demoExpiresAt, signOut } = useAuth();
@@ -45,7 +46,7 @@ function POSShell({ children }: { children: React.ReactNode }) {
             <User className="h-3.5 w-3.5" />
             {user.full_name}
           </div>
-          <Button
+          {!demoExpiresAt && <Button
             variant="ghost"
             size="sm"
             className="text-brand-lavender hover:text-white h-8 px-2"
@@ -53,9 +54,10 @@ function POSShell({ children }: { children: React.ReactNode }) {
             onClick={() => signOut()}
           >
             <LogOut className="h-4 w-4" />
-          </Button>
+          </Button>}
         </div>
       </header>
+      {demoExpiresAt && <DemoWorkspaceBanner />}
 
       {/* Register content */}
       <main className="flex-1 overflow-hidden">
