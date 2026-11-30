@@ -63,7 +63,7 @@ function exportTraffic(report: TrafficReport) {
 
 function Stat({ label, value, detail }: { label: string; value: string | number; detail: string }) {
   return <div className="min-w-0 rounded-xl border bg-card p-3.5 sm:p-4">
-    <dt className="text-xs font-semibold text-muted-foreground sm:text-sm">{label}</dt>
+    <dt className="min-h-8 text-xs font-semibold leading-tight text-muted-foreground sm:min-h-0 sm:text-sm">{label}</dt>
     <dd className="mt-1.5 break-words text-2xl font-bold tracking-tight text-heading tabular-nums sm:text-3xl">
       {typeof value === 'number' ? number.format(value) : value}
     </dd>
@@ -157,7 +157,7 @@ function TimeOfDay({ cells, zone }: { cells: TrafficReport['hours']; zone: strin
     <p className="mt-1 text-sm text-muted-foreground">{busiest
       ? `${weekdays[busiest.weekday - 1]} at ${String(busiest.hour).padStart(2, '0')}:00 had ${number.format(busiest.sessions)} visits. Times use ${zone}.`
       : `Activity is shown in ${zone} as visits are measured.`}</p>
-    <div className="mt-4 overflow-x-auto">
+    <div className="relative mt-4 max-w-full overflow-x-auto" role="region" aria-label="Hourly traffic heatmap" tabIndex={0}>
       <table className="w-full min-w-[37rem] table-fixed border-separate border-spacing-[3px] text-center text-[11px]">
         <thead><tr><th className="w-8 text-left">Day</th>{hours.map(hour => <th key={hour} scope="col" aria-label={hour + ':00'} className="font-medium text-muted-foreground">{hour % 3 === 0 && hour}</th>)}</tr></thead>
         <tbody>{weekdays.map((day, index) => <tr key={day}>
