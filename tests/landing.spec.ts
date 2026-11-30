@@ -270,6 +270,11 @@ test('AI examples and floating help remain usable on a phone', async ({ page }) 
   await expect(preview.getByText(/North Warehouse records a balance of 12/)).toBeVisible();
   await preview.getByRole('button', { name: 'Shift briefing' }).click();
   await expect(preview.getByText('53 h since last update', { exact: true })).toBeVisible();
+  for (const tag of ['dd', 'dt']) {
+    const positions = await preview.locator(`dl ${tag}`).evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
+    expect(positions).toHaveLength(3);
+    expect(new Set(positions).size).toBe(1);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const scrolled = await launcher.boundingBox();
   expect(scrolled?.y).toBe(initial?.y);

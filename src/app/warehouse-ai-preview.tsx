@@ -59,9 +59,9 @@ export function WarehouseAiPreview() {
           <p className="text-sm leading-relaxed sm:text-base">{example.answer}</p>
           <dl className="grid grid-cols-3 gap-1.5 sm:gap-2">
             {example.metrics.map(([value, label]) => (
-              <div key={label} className="flex min-w-0 flex-col-reverse gap-1 rounded-lg border border-brand-border-gray bg-brand-warm-cream px-2 py-2.5 text-center sm:px-3">
-                <dt className="text-xs font-medium leading-tight text-brand-muted-gray">{label}</dt>
-                <dd className="text-xl font-bold leading-none tabular-nums text-brand-royal-plum sm:text-2xl">{value}</dd>
+              <div key={label} className="grid min-w-0 grid-cols-1 content-start gap-1 rounded-lg border border-brand-border-gray bg-brand-warm-cream px-2 py-2.5 text-center sm:px-3">
+                <dt className="row-start-2 text-xs font-medium leading-tight text-brand-muted-gray">{label}</dt>
+                <dd className="row-start-1 text-xl font-bold leading-none tabular-nums text-brand-royal-plum sm:text-2xl">{value}</dd>
               </div>
             ))}
           </dl>
