@@ -1,8 +1,9 @@
 import { BRAND_NAME, PRODUCT_NAME } from "@/lib/brand";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { enforceRateLimit } from "@/lib/distributed-rate-limit";
 import { routeError } from "@/lib/server-auth";
+import { recordTrafficConversion } from "@/lib/site-traffic-server";
 
 export async function POST(request: Request) {
   try {
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
     if (!result.success)
       return NextResponse.json({ error: "Failed to send" }, { status: 502 });
 
+    after(() => recordTrafficConversion(request, "inquiry", "/", request.headers.get("x-invexiqs-traffic-visit")));
     return NextResponse.json({ status: "accepted" }, { status: 202 });
   } catch (err) {
     return routeError(err);

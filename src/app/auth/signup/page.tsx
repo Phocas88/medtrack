@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { trackTrafficAction } from '@/lib/site-traffic-client';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -97,6 +98,8 @@ export default function SignupPage() {
       setServerError('Failed to create account. Please try again.');
       return;
     }
+
+    if (authData.user.identities?.length !== 0) trackTrafficAction('signup');
 
     // If email confirmation is required, show a message
     if (authData.session === null) {

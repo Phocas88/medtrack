@@ -49,7 +49,8 @@ export async function updateSession(request: NextRequest) {
   const isPortalLogin = pathname === `${portalPath}/login`;
   if (
     user &&
-    !pathname.startsWith("/auth/")
+    !pathname.startsWith("/auth/") &&
+    pathname !== "/site-traffic"
   ) {
     const { data: profile } = await supabase
       .from("users")

@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { demoSessionDuration, demoSessionExpiry } from '@/lib/demo-session';
 import { enforceRateLimit } from '@/lib/distributed-rate-limit';
 import { HttpError } from '@/lib/server-auth';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
+import { recordTrafficConversion } from '@/lib/site-traffic-server';
 
 const headers = { 'Cache-Control': 'private, no-store' };
 
@@ -23,8 +24,8 @@ export async function POST(request: Request) {
     const { data: { user } } = await client.auth.getUser();
     const expiry = demoSessionExpiry(user);
     if (expiry && Date.parse(expiry) > Date.now()) return go('/dashboard');
+    const form = await request.formData().catch(() => null);
     if (user && !expiry) {
-      const form = await request.formData().catch(() => null);
       if (form?.get('switch') !== 'demo') return go('/demo?notice=signed-in');
     }
 
@@ -57,6 +58,8 @@ export async function POST(request: Request) {
 
     const { error: signInError } = await client.auth.signInWithPassword({ email, password });
     if (signInError) throw signInError;
+    const visit = form?.get('traffic_visit');
+    after(() => recordTrafficConversion(request, 'demo', '/demo', typeof visit === 'string' ? visit : null));
     return go('/dashboard');
   } catch (error) {
     if (error instanceof HttpError && error.status === 429) return go('/demo?notice=busy');

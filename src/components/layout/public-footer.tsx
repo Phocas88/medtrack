@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PublicHelp } from './public-help';
+import { SiteTrafficSettingsButton } from './site-traffic-tracker';
 
 const groups = [
   ['Product', [['Invexiqs Product Suite', '/suite'], ['Warehouse features', '/#features'], ['Warehouse AI', '/#warehouse-ai'], ['Who it’s for', '/#solutions']]],
@@ -24,6 +25,7 @@ export function PublicFooter() {
         <div className="flex flex-wrap items-center gap-4">
           <Link href="/legal/privacy" className="hover:underline">Privacy Policy</Link>
           <Link href="/legal/terms" className="hover:underline">Terms of Service</Link>
+          {process.env.VERCEL_ENV === 'production' && <SiteTrafficSettingsButton />}
           <PublicHelp />
         </div>
       </div>

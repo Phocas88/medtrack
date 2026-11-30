@@ -17,6 +17,8 @@ export async function GET(request: Request) {
   const service = createServiceClient();
   const { error: demoCleanupError } = await service.rpc("purge_expired_demo_workspaces", { p_limit: 120 });
   if (demoCleanupError) console.error("Demo workspace cleanup failed", demoCleanupError.code);
+  const { error: siteTrafficCleanupError } = await service.rpc("purge_site_traffic");
+  if (siteTrafficCleanupError) console.error("Site traffic retention cleanup failed", siteTrafficCleanupError.code);
   await drainIntegrationJobs(10);
   const { error: cycleCountError } = await service.rpc("schedule_due_cycle_counts");
   if (cycleCountError) console.error("Cycle count scheduler failed", cycleCountError.code);

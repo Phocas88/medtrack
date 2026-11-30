@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { siteTrafficSession } from '@/lib/site-traffic-client';
 
 const fields = [
   { name: 'name', label: 'Contact name', autoComplete: 'name', required: true },
@@ -22,9 +23,10 @@ export function InquiryForm() {
     setBusy(true);
     setError('');
     try {
+      const visit = siteTrafficSession();
       const response = await fetch('/api/contact', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(visit && { 'x-invexiqs-traffic-visit': visit }) },
         body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))),
       });
       const data = await response.json();

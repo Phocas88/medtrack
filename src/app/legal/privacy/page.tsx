@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { publicPrivacyAddress } from '@/lib/public-site';
+import { SiteTrafficSettingsButton } from '@/components/layout/site-traffic-tracker';
 
 export const metadata = { title: 'Privacy Policy | Invexiqs WMS', description: 'Read how Invexiqs handles account, warehouse, and inquiry information.', alternates: { canonical: '/legal/privacy' } };
 
@@ -9,7 +10,7 @@ export default function PrivacyPolicyPage() {
       <div className="max-w-3xl mx-auto px-6 py-16">
         <Link href="/" className="text-sm text-primary hover:underline">&larr; Back to Invexiqs WMS</Link>
         <h1 className="text-3xl font-bold text-heading mt-6 mb-2">Privacy Policy</h1>
-        <p className="text-sm text-muted-foreground mb-8">Last updated: May 2026</p>
+        <p className="text-sm text-muted-foreground mb-8">Last updated November 30, 2026</p>
 
         <div className="prose prose-slate max-w-none space-y-6 text-sm leading-relaxed">
           <section>
@@ -17,6 +18,7 @@ export default function PrivacyPolicyPage() {
             <p>Invexiqs WMS collects the following categories of information:</p>
             <ul className="list-disc pl-6 space-y-1">
               <li><strong>Inquiry Information:</strong> Contact and business details submitted through the inquiry form</li>
+              <li><strong>Website Analytics</strong> Public pages viewed, referral domains, campaign tags, approximate city and region, browser and device categories, visible time, and actions such as launching a demo. Website analytics records exclude IP addresses, contact form contents, and warehouse activity.</li>
               <li><strong>Account Information:</strong> Name, email address, company name, password (hashed)</li>
               <li><strong>Business Data:</strong> Products, inventory levels, orders, customers, suppliers, work orders, and related operational data you enter into the system</li>
               <li><strong>Shopify Data:</strong> When you connect a Shopify store, we access products, orders, customers, and inventory levels via the Shopify Admin API</li>
@@ -49,6 +51,7 @@ export default function PrivacyPolicyPage() {
             <ul className="list-disc pl-6 space-y-1">
               <li>Account records are retained while your organization uses the service</li>
               <li>Warehouse movement records are retained for operational traceability</li>
+              <li>Invexiqs website visit records are retained for 90 days.</li>
             </ul>
           </section>
 
@@ -84,7 +87,8 @@ export default function PrivacyPolicyPage() {
 
           <section>
             <h2 className="text-lg font-semibold">7. Cookies</h2>
-            <p>We use essential cookies for authentication (Supabase session tokens). We do not use advertising or third-party tracking cookies.</p>
+            <p>We use essential cookies for authentication and to remember your analytics choice. If you allow it, we use a first-party analytics cookie for up to 90 days to recognize return visits from the same browser. You can choose aggregate measurement or turn website analytics off. We honor Global Privacy Control and Do Not Track browser signals.</p>
+            {process.env.VERCEL_ENV === 'production' && <p className="mt-2 text-primary"><SiteTrafficSettingsButton /></p>}
           </section>
 
           <section id="privacy-contact">

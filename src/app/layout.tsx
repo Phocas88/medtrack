@@ -56,7 +56,7 @@ export default function RootLayout({
         >
           {children}
           <Toaster />
-          {process.env.VERCEL === "1" && <SiteAnalytics />}
+          {process.env.VERCEL === "1" && <SiteAnalytics detailed={process.env.VERCEL_ENV === "production"} />}
         </ThemeProvider>
       </body>
     </html>
