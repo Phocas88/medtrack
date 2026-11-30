@@ -23,7 +23,7 @@ const action = z.object({ requestId: uuid }).and(z.discriminatedUnion('action', 
 
 export async function POST(request: Request) {
   try {
-    const user = await requireUser(['admin', 'manager'], true, true);
+    const user = await requireUser(['admin', 'manager', 'staff'], true, true, true);
     const input = action.parse(await request.json());
     const db = createServiceClient();
     const session = await createClient();
@@ -40,6 +40,12 @@ export async function POST(request: Request) {
       .eq('tenant_id', user.tenant_id).eq('id', input.requestId).maybeSingle();
     if (error) throw error;
     if (!attempt) throw new HttpError(404, 'Card payment not found');
+    if (user.role === 'staff') {
+      if (input.action === 'refund') throw new HttpError(403, 'A manager must process card refunds.');
+      const permission = await session.rpc('pos_can_use_register', { p_register: attempt.register_id });
+      if (permission.error) throw permission.error;
+      if (!permission.data) throw new HttpError(403, 'Register permission required.');
+    }
     if (attempt.status === 'posted') {
       const { data, error: receiptError } = await session.rpc('complete_pos_card_sale', { p_request: attempt.id });
       if (receiptError) throw receiptError;

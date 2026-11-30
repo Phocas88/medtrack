@@ -33,12 +33,12 @@ export function SelectOption({ options, placeholder, ...props }: ComponentProps<
 
 export function ActionForm({ children, onSubmit, className }: {
   children: ReactNode;
-  onSubmit: (data: FormData, form: HTMLFormElement) => void;
+  onSubmit: (data: FormData, form: HTMLFormElement, submitter: HTMLElement | null) => void;
   className?: string;
 }) {
   return <form className={className} onSubmit={(event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onSubmit(new FormData(event.currentTarget), event.currentTarget);
+    onSubmit(new FormData(event.currentTarget), event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
   }}>{children}</form>;
 }
 

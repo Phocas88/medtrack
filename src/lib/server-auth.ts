@@ -16,6 +16,7 @@ export async function requireUser(
   roles: User["role"][] = ["admin", "manager"],
   external = false,
   allowUnpaid = false,
+  allowStaff = false,
 ): Promise<User> {
   const supabase = await createClient();
   const {
@@ -35,7 +36,7 @@ export async function requireUser(
   if (profileError || !profile || !profile.is_active)
     throw new HttpError(403, "Active warehouse account required");
   if (
-    profile.role === "staff" ||
+    (profile.role === "staff" && !allowStaff) ||
     profile.access_level === "scanner_only" ||
     (roles && !roles.includes(profile.role))
   )

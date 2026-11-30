@@ -41,7 +41,7 @@ import { formatCurrency } from '@/lib/format';
 import type { Product } from '@/types/database';
 
 interface CartItem {
-  product: Product | null; // null for service/labor lines
+  product: Pick<Product, 'id' | 'name' | 'sku' | 'price'> | null; // null for service/labor lines
   productId: string | null;
   label: string;
   sku: string;
@@ -62,7 +62,8 @@ interface WOResult {
 }
 
 type PaymentMethod = 'card' | 'cash';
-type Register = { id: string; name: string };
+type Register = { id: string; name: string; shift_id?: string; terminal_connected?: boolean; livemode?: boolean };
+type RegisterProduct = Pick<Product,'id'|'name'|'sku'|'price'> & { original_price: number };
 type Shift = { id: string; register_id: string };
 type Terminal = { register_id: string; livemode: boolean };
 type PaymentReceipt = { items: CartItem[]; total: number; tax: number; ref: string; change: number };
@@ -83,7 +84,7 @@ export default function POSRegisterPage() {
   const [orderDiscount, setOrderDiscount] = useState(0); // percentage
   const [discountDialogOpen, setDiscountDialogOpen] = useState(false);
   const [discountInput, setDiscountInput] = useState('');
-  const [searchResults, setSearchResults] = useState<Product[]>([]);
+  const [searchResults, setSearchResults] = useState<RegisterProduct[]>([]);
   const [searchMode, setSearchMode] = useState(false);
   const [transactionCount, setTransactionCount] = useState(0);
   const [woDialogOpen, setWoDialogOpen] = useState(false);
@@ -118,22 +119,15 @@ export default function POSRegisterPage() {
     const db = createClient();
     const controller = new AbortController();
     async function loadRegisters() {
-      const enabled = await db.rpc('suite_has_access', { p_product: 'pos' }).abortSignal(controller.signal);
-      if (enabled.error) throw enabled.error;
+      const result = await db.rpc('accessible_pos_registers').abortSignal(controller.signal);
+      if (result.error) throw result.error;
       if (controller.signal.aborted) return;
-      if (!enabled.data) { setRegisters([]); return; }
-      const [list, open, readers] = await Promise.all([
-        db.from('pos_registers').select('id,name').eq('tenant_id', tenantId).eq('is_active', true).order('name').abortSignal(controller.signal),
-        db.from('pos_register_shifts').select('id,register_id').eq('tenant_id', tenantId).is('closed_at', null).abortSignal(controller.signal),
-        db.rpc('pos_register_terminal_state').abortSignal(controller.signal),
-      ]);
-      if (list.error || open.error || readers.error) throw new Error('Register configuration is unavailable.');
-      if (controller.signal.aborted) return;
-      setRegisters(list.data);
-      setShifts(open.data);
-      setTerminals(readers.data);
+      const list = (result.data ?? []) as Register[];
+      setRegisters(list);
+      setShifts(list.flatMap(item => item.shift_id ? [{ id: item.shift_id, register_id: item.id }] : []));
+      setTerminals(list.filter(item => item.terminal_connected).map(item => ({ register_id: item.id, livemode: !!item.livemode })));
       const requested = new URLSearchParams(window.location.search).get('register');
-      const initial = list.data.find(item => item.id === requested) ?? (list.data.length === 1 ? list.data[0] : null);
+      const initial = list.find(item => item.id === requested) ?? (list.length === 1 ? list[0] : null);
       setRegister(initial?.id ?? '');
     }
     void loadRegisters().catch(() => { if (!controller.signal.aborted) setRegisterError(true); });
@@ -161,22 +155,10 @@ export default function POSRegisterPage() {
     if (!tenantId || !query.trim()) return;
     const supabase = createClient();
 
-    const { data } = await supabase
-      .from('products').select('*')
-      .eq('tenant_id', tenantId).eq('is_archived', false)
-      .or(`sku.ilike.%${query}%,name.ilike.%${query}%`)
-      .limit(1);
-
-    if (!data || data.length === 0) { toast.error('Item not found'); return; }
-    const product = data[0] as Product;
-
-    const now = new Date().toISOString();
-    const { data: promos } = await supabase
-      .from('promotions').select('sale_price')
-      .eq('tenant_id', tenantId).eq('product_id', product.id).eq('status', 'active')
-      .lte('start_date', now).gte('end_date', now).limit(1);
-
-    const unitPrice = promos && promos.length > 0 ? promos[0].sale_price : product.price;
+    const { data, error } = await supabase.rpc('pos_search_products', { p_search: query, p_limit: 1 });
+    const product = data?.[0] as RegisterProduct | undefined;
+    if (error || !product) { toast.error(error?.message ?? 'Item not found'); return; }
+    const unitPrice = product.price;
 
     setCart((prev) => {
       const idx = prev.findIndex((i) => i.productId === product.id && i.lineType === 'product');
@@ -187,7 +169,7 @@ export default function POSRegisterPage() {
       }
       return [...prev, {
         product, productId: product.id, label: product.name, sku: product.sku,
-        lineType: 'product', quantity: 1, unitPrice, originalPrice: product.price, discount: 0,
+        lineType: 'product', quantity: 1, unitPrice, originalPrice: product.original_price, discount: 0,
       }];
     });
     toast.success(product.name);
@@ -208,11 +190,8 @@ export default function POSRegisterPage() {
   const handleSearch = async (query: string) => {
     if (!tenantId) return;
     const supabase = createClient();
-    const { data } = await supabase
-      .from('products').select('*')
-      .eq('tenant_id', tenantId).eq('is_archived', false)
-      .or(`sku.ilike.%${query}%,name.ilike.%${query}%,category.ilike.%${query}%`)
-      .limit(10);
+    const { data, error } = await supabase.rpc('pos_search_products', { p_search: query, p_limit: 12 });
+    if (error) { toast.error(error.message); return; }
     setSearchResults(data || []);
   };
 
@@ -362,7 +341,7 @@ export default function POSRegisterPage() {
   });
 
   const handleCheckout = async () => {
-    if (!tenantId || !user || !registers || cart.length === 0 || (registers.length && !shift)) return;
+    if (!tenantId || !user || !registers || cart.length === 0 || ((registers.length || user.role === 'staff') && !shift)) return;
     if (paymentMethod === 'card') {
       if (!terminal || !shift) return;
       await updateCard('start');
@@ -585,7 +564,7 @@ export default function POSRegisterPage() {
                 {registers.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
               </select>
             </label>
-            {!shift && <Link href="/suite-workspace/pos" className="text-sm text-primary underline">Open a Shift in Register Operations</Link>}
+            {!shift && (user?.role === 'staff' ? <p className="text-sm text-muted-foreground">Ask a manager to open this register shift.</p> : <Link href="/suite-workspace/pos" className="text-sm text-primary underline">Open a Shift in Register Operations</Link>)}
             {terminal && !terminal.livemode && <p className="text-xs text-muted-foreground">Card reader is in Stripe test mode.</p>}
           </div>}
           <div className="grid grid-cols-2 gap-2">
@@ -643,7 +622,7 @@ export default function POSRegisterPage() {
           {/* Checkout button */}
           <Button
             onClick={handleCheckout}
-            disabled={processing || cardPending || !registers || (registers.length > 0 && !shift) || cart.length === 0
+            disabled={processing || cardPending || !registers || ((registers.length > 0 || user?.role === 'staff') && !shift) || cart.length === 0
               || (paymentMethod === 'card' && !terminal) || (paymentMethod === 'cash' && (!cashTendered || Number(cashTendered) < total))}
             className="w-full h-16 text-xl font-bold"
             size="lg"

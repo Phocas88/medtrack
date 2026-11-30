@@ -136,7 +136,7 @@ begin
     select (m.created_at at time zone zone)::date as day,sum(m.quantity) units
     from stock_movements m left join lots l on l.id=m.lot_id and l.tenant_id=tid
     where m.tenant_id=tid and m.movement_type='receive' and m.quantity>0 and m.created_at>=previous_start
-      and (p_location is null or coalesce(m.metadata->>'location_id',l.location_id::text)=p_location::text)
+      and (p_location is null or coalesce(m.report_location_id::text,m.metadata->>'location_id',l.location_id::text)=p_location::text)
     group by 1
   ), damaged as (
     select (d.created_at at time zone zone)::date as day,sum(d.damaged_quantity) units
@@ -429,10 +429,15 @@ begin
     from sales s group by s.register_id,s.register_name,s.warehouse
   ), drawer_position as (
     select h.id,h.register_id,r.name register_name,h.opened_at,h.opening_cash,
-      h.opening_cash+coalesce(s.cash,0) expected,coalesce(s.transactions,0) transactions
+      h.opening_cash+coalesce(s.cash,0)-coalesce(refunds.amount,0)+coalesce(a.amount,0) expected,
+      coalesce(s.transactions,0) transactions
     from pos_register_shifts h join pos_registers r on r.id=h.register_id and r.tenant_id=tid
     left join lateral (select sum(s.total) filter(where s.payment_method='cash') cash,count(*) transactions
       from pos_sales s where s.tenant_id=tid and s.shift_id=h.id) s on true
+    left join lateral (select sum(r.amount) amount from pos_sale_returns r
+      where r.tenant_id=tid and r.shift_id=h.id and r.payment_method='cash' and r.status='refunded') refunds on true
+    left join lateral (select sum(d.amount) amount from pos_cash_drawer_entries d
+      where d.tenant_id=tid and d.shift_id=h.id) a on true
     where h.tenant_id=tid and h.closed_at is null
   ), product_sales as (
     select i.line->>'sku' sku,max(i.line->>'label') name,sum((i.line->>'quantity')::numeric) units
@@ -446,6 +451,8 @@ begin
       'transactions',(select count(*) from sales),
       'average_sale',(select round(avg(s.total-s.tax),2) from sales s),
       'tax',(select coalesce(sum(s.tax),0) from sales s),
+      'refunds',(select coalesce(sum(r.amount),0) from pos_sale_returns r
+        where r.tenant_id=tid and r.status='refunded' and r.created_at>=since),
       'open_drawers',(select count(*) from drawer_position),
       'drawer_cash',(select coalesce(sum(d.expected),0) from drawer_position d),
       'cash_variance',(select coalesce(sum(abs(h.variance)),0) from pos_register_shifts h where h.tenant_id=tid and h.closed_at>=since),
@@ -521,31 +528,57 @@ begin
   if p_days is null or p_days not in (7,30,90) then raise exception 'Choose 7, 30, or 90 days'; end if;
   since := now()-make_interval(days=>p_days);
   with jobs as materialized (
-    select j.id,j.job_number,j.kit_id,j.quantity,j.status,j.due_date,j.completed_at,j.started_at,j.bom,
+    select j.id,j.job_number,j.kit_id,j.bom_revision_id,j.quantity,j.produced_quantity,j.scrapped_quantity,j.rework_quantity,
+      greatest(j.quantity-j.produced_quantity-j.scrapped_quantity-j.rework_quantity,0) remaining,
+      j.status,j.due_date,j.completed_at,j.bom,w.location_id,w.name work_center,
       j.material_cost,j.labor_cost,j.overhead_cost,k.name kit,
       coalesce(j.material_cost,0)+coalesce(j.labor_cost,0)+coalesce(j.overhead_cost,0) total_cost
     from production_jobs j join kits k on k.id=j.kit_id and k.tenant_id=tid
+    left join manufacturing_work_centers w on w.id=j.work_center_id and w.tenant_id=tid and w.active
     where j.tenant_id=tid and (j.status in ('planned','in_progress') or j.completed_at>=since)
   ), materials as materialized (select * from public.production_material_plan()), demand as (
-    select j.id job_id,r.product_id,r.name,r.sku,sum(r.quantity::bigint*j.quantity) needed,
-      j.due_date,j.job_number
+    select j.id job_id,r.product_id,r.name,r.sku,sum(r.quantity::bigint*j.remaining) needed,
+      j.due_date,j.job_number,j.location_id
     from jobs j cross join lateral jsonb_to_recordset(j.bom) as r(product_id uuid,sku text,name text,quantity integer)
     where j.status in ('planned','in_progress')
-    group by j.id,r.product_id,r.name,r.sku,j.due_date,j.job_number
+    group by j.id,r.product_id,r.name,r.sku,j.due_date,j.job_number,j.location_id
+  ), local_balances as (
+    select d.product_id,d.location_id,coalesce(sum(
+      case when b.all_units<=l.quantity_on_hand then b.local_units
+        + case when l.location_id=d.location_id then l.quantity_on_hand-b.all_units else 0 end
+        else 0 end),0) available
+    from (select distinct product_id,location_id from demand where location_id is not null) d
+    left join lots l on l.tenant_id=tid and l.product_id=d.product_id and l.status='active' and l.quantity_on_hand>0
+      and (l.expiration_date is null or l.expiration_date>=current_date)
+      and not exists(select 1 from quarantine_holds h where h.tenant_id=tid and h.lot_id=l.id and h.status in ('held','rejected'))
+    left join lateral (
+      select coalesce(sum(i.quantity) filter(where b.location_id=d.location_id and b.is_active),0) local_units,
+        coalesce(sum(i.quantity),0) all_units
+      from bin_inventory i join bins b on b.id=i.bin_id and b.tenant_id=tid
+      where i.tenant_id=tid and i.lot_id=l.id and i.product_id=l.product_id
+    ) b on l.id is not null
+    group by d.product_id,d.location_id
   ), allocation as (
-    select d.*,coalesce(m.available,0) available,
-      sum(d.needed) over(partition by d.product_id order by d.due_date,d.job_number) running_demand
-    from demand d left join materials m on m.product_id=d.product_id
+    select d.*,
+      case when p.is_archived or p.is_serial_tracked then d.needed else greatest(0,
+        sum(d.needed) over(partition by d.product_id order by d.due_date,d.job_number)-coalesce(m.available,0),
+        case when d.location_id is not null then
+          sum(d.needed) over(partition by d.product_id,d.location_id order by d.due_date,d.job_number)-coalesce(l.available,0)
+        else 0 end)
+      end short
+    from demand d join products p on p.id=d.product_id and p.tenant_id=tid
+    left join materials m on m.product_id=d.product_id
+    left join local_balances l on l.product_id=d.product_id and l.location_id=d.location_id
   ), readiness as materialized (
     select a.job_id,jsonb_agg(jsonb_build_object(
       'sku',a.sku,'name',a.name,'needed',a.needed,
-      'projected_short',least(a.needed,greatest(a.running_demand-a.available,0))
-    ) order by a.sku) components,count(*) filter(where a.running_demand>a.available) problems
+      'projected_short',least(a.needed,a.short)
+    ) order by a.sku) components,count(*) filter(where a.needed>0 and a.short>0) problems
     from allocation a group by a.job_id
   ), completed as (
-    select j.kit_id,j.kit,count(*) jobs,sum(j.quantity) units,sum(j.material_cost) material,
+    select j.kit_id,j.kit,count(*) jobs,sum(j.produced_quantity) units,sum(j.material_cost) material,
       sum(j.labor_cost) labor,sum(j.overhead_cost) overhead,sum(j.total_cost) total_cost,
-      round(sum(j.total_cost)/nullif(sum(j.quantity),0),2) unit_cost
+      round(sum(j.total_cost)/nullif(sum(j.produced_quantity),0),2) unit_cost
     from jobs j where j.status='completed' group by j.kit_id,j.kit
   )
   select jsonb_build_object(
@@ -554,14 +587,16 @@ begin
       'active_jobs',(select count(*) from jobs j where j.status='in_progress'),
       'late_jobs',(select count(*) from jobs j where j.status in ('planned','in_progress') and j.due_date<current_date),
       'blocked_jobs',(select count(*) from readiness r where r.problems>0),
-      'units_planned',(select coalesce(sum(j.quantity),0) from jobs j where j.status in ('planned','in_progress')),
+      'units_planned',(select coalesce(sum(j.remaining),0) from jobs j where j.status in ('planned','in_progress')),
       'units_completed',(select coalesce(sum(c.units),0) from completed c),
+      'rework_units',(select coalesce(sum(j.rework_quantity),0) from jobs j where j.status='in_progress'),
+      'runs_posted',(select count(*) from manufacturing_runs r where r.tenant_id=tid and r.posted_at>=since),
       'cost_posted',(select coalesce(sum(c.total_cost),0) from completed c),
       'on_time',(select round(100*count(*) filter(where j.completed_at::date<=j.due_date)::numeric/nullif(count(*),0),1)
         from jobs j where j.status='completed')
     ),
     'schedule',coalesce((select jsonb_agg(to_jsonb(q)) from (
-      select j.id,j.job_number,j.kit,j.quantity,j.status,j.due_date,r.problems,r.components
+      select j.id,j.job_number,j.bom_revision_id,j.kit,j.work_center,j.remaining,j.status,j.due_date,r.problems,r.components
       from jobs j join readiness r on r.job_id=j.id order by j.due_date,j.job_number limit 200) q),'[]'::jsonb),
     'materials',coalesce((select jsonb_agg(to_jsonb(q)) from (
       select * from materials m order by m.shortage desc,m.first_due,m.sku,m.product_id limit 200) q),'[]'::jsonb),

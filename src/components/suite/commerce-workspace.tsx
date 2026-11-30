@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { orderHref } from './report-ui';
 import { formatCurrency } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +14,7 @@ import {
 type Store = { name: string; curated: boolean };
 type Price = { customer_id: string; product_id: string; minimum_quantity: number; unit_price: number };
 type Connection = { id: string; name: string; enabled: boolean };
-type ImportedOrder = { connection_id: string; external_id: number; order_id: string | null; error: string | null };
+type ImportedOrder = { connection_id: string; external_id: number; order_id: string | null; order_number?: string; error: string | null };
 
 export function CommerceWorkspace({ tenantId, workspaceName, admin, store, customers, products, published, prices, connections, imports, section, currency }: {
   section: 'catalog' | 'imports'; currency: string; tenantId: string; workspaceName: string; admin: boolean; store: Store | null; customers: Option[]; products: Option[];
@@ -101,7 +102,7 @@ export function CommerceWorkspace({ tenantId, workspaceName, admin, store, custo
       <h3 className="font-semibold">Recent Imports</h3>
       {imports.length ? <ul className="divide-y">{imports.map(item => <li key={`${item.connection_id}-${item.external_id}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
         <span>Order #{item.external_id} · {item.order_id ? 'Imported' : item.error ?? 'Needs review'}</span>
-        {item.order_id ? <Link className="text-primary underline" href={`/ship?order=${item.order_id}`}>Open Order</Link>
+        {item.order_id ? <Link className="text-primary underline" href={item.order_number ? orderHref(item.order_number) : `/ship?order=${item.order_id}`}>Open Order</Link>
           : connected.has(item.connection_id) ? <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(async () => {
             const result = checked(await createClient().rpc('retry_woocommerce_import', { p_connection: item.connection_id, p_external: item.external_id }));
             if (result.review) throw new Error(result.review);

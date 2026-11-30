@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ShippingRate } from '@/lib/shipping';
 import { recommendRate, type RoutingRule } from '@/lib/shipping-routing';
 import { paidWooOrder, validWooCommerceSignature } from '@/lib/woocommerce';
+import { carrierBolUrl, carrierQuote, ltlHandlingUnit } from '@/lib/freight-ltl';
 
 describe('shipping rate recommendations', () => {
   const quote = (id: string, carrier: string, rate: string, delivery_days: number | null): ShippingRate =>
@@ -38,5 +39,29 @@ describe('WooCommerce order webhook', () => {
       id: 10, currency: 'USD', email: 'buyer@example.test', name: 'Warehouse Buyer', address: '101 Main Street, Portland',
       lines: [{ sku: 'CARTON1', quantity: 2, total: '10.00' }],
     });
+  });
+});
+
+describe('ShipStation freight offers and documents', () => {
+  it('rates the weight and commodities for each pallet and validates the selected offer', () => {
+    expect(ltlHandlingUnit({ description: 'Cartons', quantity: 2, weight: 310, length: 48, width: 40, height: 52,
+      class: '85', units: 24, stackable: false })).toEqual({
+      type: 'pallet', quantity: 2, length: 48, width: 40, height: 52, stackable: false, commodities: [
+        { description: 'Cartons', quantity: 24, weight: 310, freight_class: '85' },
+      ],
+    });
+    const offer = { offer_id: '0f2b41d8-6a17-4c9e-8f52-b71d3e9c4a68', freight_provider_account_id: 'se-4821',
+      carrier_name: 'Freight Economy', service_name: 'LTL', total_charges: 842.37, transit_days: 3,
+      quote_expiration_date: '2027-06-01T23:59:59Z' };
+    expect(carrierQuote.parse(offer)).toEqual(offer);
+    expect(carrierQuote.safeParse({ ...offer, offer_id: 'missing' }).success).toBe(false);
+  });
+
+  it('uses only ShipStation hosted document URLs', () => {
+    const url = 'https://api.shipengine.com/v2/downloads/p1/fixture/bill_of_lading.pdf';
+    expect(carrierBolUrl(url)?.href).toBe(url);
+    expect(carrierBolUrl('https://example.test/v2/downloads/file.pdf')).toBeNull();
+    expect(carrierBolUrl('https://api.shipengine.com@other.example.test/v2/downloads/file.pdf')).toBeNull();
+    expect(carrierBolUrl('https://api.shipengine.com/v1/freight/provider_accounts')).toBeNull();
   });
 });

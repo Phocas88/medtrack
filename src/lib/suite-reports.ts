@@ -5,12 +5,12 @@ export type ReportPeriod = typeof reportPeriods[number];
 export type ReportValues = Record<string, number | null>;
 
 export const suiteViews = {
-  analytics: { overview: 'Overview', inventory: 'Inventory', fulfillment: 'Fulfillment', inbound: 'Inbound', floor: 'Counts & Labor', dashboards: 'Saved Dashboards' },
-  purchasing: { overview: 'Buying Queue', suppliers: 'Supplier Performance', receiving: 'Receiving Issues', settings: 'Approval & Portal Settings' },
-  commerce: { overview: 'Channel Orders', catalog: 'Storefront & Pricing', imports: 'Order Imports' },
-  pos: { overview: 'Sales & Cash', receipts: 'Transactions', registers: 'Registers & Closeouts' },
-  shipping: { overview: 'Carrier Performance', exceptions: 'Tracking Exceptions', dispatch: 'Freight & Routing' },
-  manufacturing: { overview: 'Production Schedule', materials: 'Material Planning', costs: 'Production Costs', jobs: 'Manage Work Orders' },
+  analytics: { overview: 'Overview', inventory: 'Inventory', fulfillment: 'Fulfillment', inbound: 'Inbound', floor: 'Counts & Labor', dashboards: 'Saved Dashboards', builder: 'Report Builder' },
+  purchasing: { overview: 'Buying Queue', suppliers: 'Supplier Performance', receiving: 'Receiving Issues', controls: 'Approvals & Invoices', settings: 'Supplier Portal & Settings' },
+  commerce: { overview: 'Channel Orders', catalog: 'Storefront & Pricing', accounts: 'Wholesale Accounts', imports: 'Store Integrations' },
+  pos: { overview: 'Sales & Cash', receipts: 'Transactions', registers: 'Registers & Shifts', returns: 'Returns & Reconciliation' },
+  shipping: { overview: 'Carrier Performance', exceptions: 'Tracking Exceptions', dispatch: 'Freight & Routing', freight: 'Quotes & Documents' },
+  manufacturing: { overview: 'Production Schedule', materials: 'Material Planning', costs: 'Production Costs', jobs: 'Manage Work Orders', production: 'BOMs & Runs' },
 } satisfies Record<SuiteProductId, Record<string, string>>;
 
 export function suiteReportHref(product: SuiteProductId, view: string, days: ReportPeriod = 30, warehouse?: string) {
@@ -129,8 +129,8 @@ export type ShippingReport = {
 };
 export type MaterialRow = { product_id: string; sku: string; name: string; required: number; available: number; shortage: number; first_due: string };
 export type ScheduledJob = {
-  id: string; job_number: number; kit: string; quantity: number; status: string; due_date: string; problems: number;
+  id: string; job_number: number; bom_revision_id: string | null; kit: string; work_center: string | null; remaining: number; status: string; due_date: string; problems: number;
   components: { sku: string; name: string; needed: number; projected_short: number }[];
 };
-export type ProductionCost = { kit_id: string; kit: string; jobs: number; units: number; material: number; labor: number; overhead: number; total_cost: number; unit_cost: number };
+export type ProductionCost = { kit_id: string; kit: string; jobs: number; units: number; material: number; labor: number; overhead: number; total_cost: number; unit_cost: number | null };
 export type ManufacturingReport = { metrics: ReportValues; schedule: ScheduledJob[]; materials: MaterialRow[]; completed: ProductionCost[] };

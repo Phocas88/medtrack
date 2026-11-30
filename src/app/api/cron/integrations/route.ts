@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { drainIntegrationJobs } from "@/lib/integration-jobs";
 import { createServiceClient } from "@/lib/supabase/service";
 import { routeError } from "@/lib/server-auth";
+import { drainWooCommerceJobs } from "@/lib/woocommerce-sync";
 export const maxDuration = 300;
 export async function GET(request: Request) {
   try {
@@ -36,7 +37,10 @@ export async function GET(request: Request) {
       });
       if (queueError) throw queueError;
     }
-    return NextResponse.json(await drainIntegrationJobs(20));
+    const [shopify, woocommerce] = await Promise.allSettled([drainIntegrationJobs(20), drainWooCommerceJobs()]);
+    if (shopify.status === 'rejected') throw shopify.reason;
+    if (woocommerce.status === 'rejected') throw woocommerce.reason;
+    return NextResponse.json({ ...shopify.value, woocommerce: woocommerce.value });
   } catch (error) {
     return routeError(error);
   }

@@ -14,8 +14,9 @@ const metrics: Metric[] = [
   { id: 'transactions', label: 'Transactions', description: 'Cash and card receipts posted in the period.' },
   { id: 'average_sale', label: 'Average Sale Before Tax', format: 'money', description: 'Sales before tax divided by posted transactions.' },
   { id: 'tax', label: 'Sales Tax Collected', format: 'money', description: 'Tax recorded on posted receipts.' },
+  { id: 'refunds', label: 'Refunds Posted', format: 'money', description: 'Cash and settled card refunds created in the reporting period.' },
   { id: 'open_drawers', label: 'Open Cash Drawers', description: 'Register shifts that have not been closed.' },
-  { id: 'drawer_cash', label: 'Expected Cash in Open Drawers', format: 'money', description: 'Opening floats plus posted cash sales for open shifts.' },
+  { id: 'drawer_cash', label: 'Expected Cash in Open Drawers', format: 'money', description: 'Opening floats and cash sales, adjusted for cash refunds and drawer entries.' },
   { id: 'cash_variance', label: 'Absolute Closeout Variance', format: 'money', description: 'Total overages and shortages by magnitude on shifts closed in the period.', issue: true },
   { id: 'payment_review', label: 'Card Payments Under Review', description: 'Pending, paid but unposted, or refund-pending card attempts.', issue: true },
 ];
@@ -62,7 +63,7 @@ export function POSPerformance({ report, view, currency }: { report: POSReport; 
   const [receipt, setReceipt] = useState<POSReceipt>();
   const money = (amount: number) => formatCurrency(amount, currency);
   if (view === 'receipts') return <div className="space-y-4">
-    <ReportKpis metrics={report.metrics} definitions={metrics.slice(0,4)} currency={currency} />
+    <ReportKpis metrics={report.metrics} definitions={metrics.slice(0,5)} currency={currency} />
     <Panel title="Transaction History" description="Search the latest 150 posted receipts in this period. Open a transaction for line items, tax, and cash tender.">
       <div className="flex flex-wrap gap-3">
         <label className="grid min-w-36 gap-1.5 text-sm font-medium">Payment Method

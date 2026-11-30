@@ -10,6 +10,15 @@ export function formatDateTime(date: string | Date | null): string {
   return format(new Date(date), 'MMM d, yyyy h:mm a');
 }
 
+const utcDateTime = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
+  timeZone: 'UTC', timeZoneName: 'short',
+});
+
+export function formatUtcDateTime(date: string): string {
+  return utcDateTime.format(new Date(date));
+}
+
 export function formatRelativeDate(date: string | Date): string {
   return formatDistanceToNow(new Date(date), { addSuffix: true });
 }

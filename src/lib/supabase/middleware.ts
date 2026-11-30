@@ -75,7 +75,9 @@ export async function updateSession(request: NextRequest) {
       (profile?.role === "staff" || profile?.access_level === "scanner_only") &&
       !isPortalRoute && !isScannerPath(pathname)
     ) {
-      return NextResponse.redirect(new URL("/scan", request.url));
+      const canUsePos = pathname === '/pos' && profile?.access_level !== 'scanner_only'
+        && (await supabase.rpc('pos_has_assigned_register')).data === true;
+      if (!canUsePos) return NextResponse.redirect(new URL("/scan", request.url));
     }
   }
 

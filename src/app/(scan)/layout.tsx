@@ -7,12 +7,23 @@ import { ArrowLeft, LogOut, Wifi, WifiOff, ClipboardList, Search, BarChart3 } fr
 import { WorkspaceLogo } from '@/components/ui/workspace-logo';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
 function ScannerShell({ children }: { children: React.ReactNode }) {
   const { user, loading, demoExpiresAt, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [posAccess, setPosAccess] = useState(false);
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) { setPosAccess(false); return; }
+    const controller = new AbortController();
+    void createClient().rpc('pos_has_assigned_register').abortSignal(controller.signal).then(({ data }) => {
+      if (!controller.signal.aborted) setPosAccess(data === true);
+    });
+    return () => controller.abort();
+  }, [userId]);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -49,6 +60,7 @@ function ScannerShell({ children }: { children: React.ReactNode }) {
             <WorkspaceLogo />
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {posAccess && <Link href="/pos" className="rounded-md px-2 py-2 text-sm font-semibold text-white hover:bg-white/10">Register</Link>}
             <OnlineIndicator />
             <span className="hidden max-w-40 truncate text-xs text-brand-lavender sm:inline">{user.full_name}</span>
             <Button variant="ghost" className="size-11 p-0 text-brand-lavender hover:bg-white/10 hover:text-white"

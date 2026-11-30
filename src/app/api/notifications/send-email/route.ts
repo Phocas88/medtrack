@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { Resend } from "resend";
 import { escapeHtml } from "@/lib/html";
 import { enforceRateLimit } from "@/lib/distributed-rate-limit";
+import { analyticsReportCsv } from "@/lib/analytics-report";
 import { digestCsv } from "@/lib/analytics-digest";
 import { routeError } from "@/lib/server-auth";
 
@@ -128,6 +129,26 @@ export async function POST(request: Request) {
         }
       }
 
+      if (notification.entity_type === 'analytics_report') {
+        const [access, snapshot] = await Promise.all([
+          supabase.rpc('suite_workspace_available', { p_tenant: notification.tenant_id, p_product: 'analytics' }),
+          supabase.from('analytics_report_runs').select('run_date,data,report:analytics_reports!inner(email,cadence)')
+            .eq('tenant_id', notification.tenant_id).eq('user_id', notification.user_id).eq('id', notification.entity_id).maybeSingle(),
+        ]);
+        if (access.error || snapshot.error) { failedCount++; continue; }
+        const relation = snapshot.data?.report;
+        const report = Array.isArray(relation) ? relation[0] : relation;
+        if (!access.data || !snapshot.data || !report?.email || report.cadence === 'off') {
+          await supabase.from('notifications').update({ is_email_sent: true }).eq('id', notification.id);
+          skippedCount++;
+          continue;
+        }
+        attachment = {
+          filename: `invexiqs-inventory-report-${snapshot.data.run_date}.csv`,
+          content: Buffer.from(analyticsReportCsv(snapshot.data.data)),
+        };
+      }
+
       // If notification targets all users (user_id is null), get all tenant users
       // with email enabled for this type
       let recipients: string[] = [];
@@ -142,7 +163,7 @@ export async function POST(request: Request) {
           .eq("is_active", true)
           .maybeSingle();
         if (userError) { failedCount++; continue; }
-        if (user?.email && (notification.entity_type !== 'analytics_digest'
+        if (user?.email && (!['analytics_digest', 'analytics_report'].includes(notification.entity_type ?? '')
           || (['admin', 'manager'].includes(user.role) && user.access_level !== 'scanner_only'))) {
           recipients = [user.email];
         }

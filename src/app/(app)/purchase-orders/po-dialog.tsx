@@ -184,21 +184,14 @@ export function PODialog({ open, onOpenChange, po, onSaved }: Props) {
     setSaving(true);
     const supabase = createClient();
 
-    const { error } = await supabase
-      .from('purchase_orders')
-      .update({
-        status: approved ? 'approved' : 'cancelled',
-        approved_by: approved ? user.id : null,
-        approved_at: approved ? new Date().toISOString() : null,
-      })
-      .eq('id', po.id)
-      .eq('status', 'pending_approval')
-      .select('id').single();
+    const { data: status, error } = await supabase.rpc('decide_purchase_order', {
+      p_purchase: po.id, p_approve: approved,
+    });
 
     if (error) {
       toast.error(error.message);
     } else {
-      toast.success(approved ? 'Purchase order approved' : 'Purchase order rejected');
+      toast.success(status === 'pending_approval' ? 'Approval step completed' : approved ? 'Purchase order approved' : 'Purchase order rejected');
       onOpenChange(false);
       onSaved();
     }

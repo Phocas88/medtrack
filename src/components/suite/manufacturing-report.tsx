@@ -12,7 +12,9 @@ const metrics: Metric[] = [
   { id: 'late_jobs', label: 'Past-Due Jobs', description: 'Open jobs with a due date before today.', issue: true },
   { id: 'blocked_jobs', label: 'Jobs at Material Risk', description: 'Jobs with a projected shortage after earlier jobs draw from the same stock.', issue: true },
   { id: 'units_planned', label: 'Units Still to Build', description: 'Finished units planned on open work orders.' },
-  { id: 'units_completed', label: 'Units Completed', description: 'Finished units posted during the reporting period.' },
+  { id: 'units_completed', label: 'Units Completed', description: 'Good units on work orders completed in the reporting period.' },
+  { id: 'rework_units', label: 'Units Awaiting Rework', description: 'Units held for repair or review on active production jobs.', issue: true },
+  { id: 'runs_posted', label: 'Production Runs Posted', description: 'Individual runs posted on versioned work orders during the period.' },
   { id: 'cost_posted', label: 'Posted Production Cost', format: 'money', description: 'Recorded material, labor, and overhead on completed work orders.' },
   { id: 'on_time', label: 'Work Orders Finished On Time', format: 'percent', description: 'Share of completed jobs posted on or before their due date.' },
 ];
@@ -52,13 +54,13 @@ export function ManufacturingPerformance({ report, view, currency, days }: { rep
           { key: 'labor', label: 'Labor', sortable: true, render: row => money(row.labor) },
           { key: 'overhead', label: 'Overhead', sortable: true, render: row => money(row.overhead) },
           { key: 'total_cost', label: 'Total Cost', sortable: true, render: row => money(row.total_cost) },
-          { key: 'unit_cost', label: 'Cost per Unit', sortable: true, render: row => money(row.unit_cost) },
+          { key: 'unit_cost', label: 'Cost per Unit', sortable: true, render: row => row.unit_cost == null ? '—' : money(row.unit_cost) },
         ]} />
     </Panel>
   </div>;
   return <div className="space-y-4">
-    <ReportKpis definitions={metrics.slice(0,6)} metrics={report.metrics} currency={currency} />
-    <Panel title="Open Production Schedule" description="Review up to 200 open jobs in due-date order. The component check projects how earlier jobs use shared stock.">
+    <ReportKpis definitions={metrics.slice(0,8)} metrics={report.metrics} currency={currency} />
+    <Panel title="Open Production Schedule" description="Review up to 200 open jobs in due-date order. The component check accounts for earlier jobs and stock at each scheduled work center.">
       <label className="grid max-w-xs gap-1.5 text-sm font-medium">Job Readiness
         <select className={selectClass} value={filter} onChange={event => setFilter(event.target.value)}>
           <option value="">All Open Work Orders</option><option value="shortage">Material Shortage</option><option value="ready">Materials Available</option>
@@ -66,11 +68,12 @@ export function ManufacturingPerformance({ report, view, currency, days }: { rep
       </label>
       <ReportTable rows={report.schedule.filter(row => !filter || (filter === 'shortage' ? row.problems > 0 : !row.problems))}
         name="production_schedule" searchKeys={['job_number','kit']} searchPlaceholder="Search work orders or kits" emptyMessage="No work orders match this filter." columns={[
-          { key: 'job_number', label: 'Work Order', sortable: true, render: row => <ReportLink href={`${suiteReportHref('manufacturing','jobs',days)}&job=${row.id}#job-${row.id}`}>WO-{row.job_number}</ReportLink> },
+          { key: 'job_number', label: 'Work Order', sortable: true, render: row => <ReportLink href={`${suiteReportHref('manufacturing',row.bom_revision_id ? 'production' : 'jobs',days)}&job=${row.id}#job-${row.id}`}>WO-{row.job_number}</ReportLink> },
           { key: 'kit', label: 'Finished Product', className: 'min-w-40', sortable: true },
+          { key: 'work_center', label: 'Work Center', sortable: true },
           { key: 'status', label: 'Status', render: row => <ReportStatus>{statusLabel(row.status)}</ReportStatus> },
           { key: 'due_date', label: 'Due Date', sortable: true, render: row => reportDate(row.due_date) },
-          { key: 'quantity', label: 'Units to Build', sortable: true },
+          { key: 'remaining', label: 'Units to Build', sortable: true },
           { key: 'problems', label: 'Short Components', sortable: true, render: row => <ReportStatus issue={row.problems > 0}>{row.problems}</ReportStatus> },
           { key: 'actions', label: 'Component Check', className: 'min-w-40', render: row => <details>
             <summary className="cursor-pointer font-medium text-primary">See {row.components.length} components</summary>

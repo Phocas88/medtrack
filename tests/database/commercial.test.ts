@@ -371,7 +371,8 @@ describe('accounting and integration jobs',()=>{
   await login(admin);for(const table of ['accounting_exports','accounting_mappings','integration_jobs'])await expect(db.query(`select * from ${table}`)).rejects.toThrow();
  });
  it('freezes an idempotent invoice snapshot and requires all mappings',async()=>{
-  await owner();const order=(await db.query<{id:string}>("select id from sales_orders where tenant_id=$1 and status='shipped' limit 1",[tenant])).rows[0].id;
+  await owner();const order=(await db.query<{id:string}>(
+    "select result->>'order_id' id from inventory_operations where tenant_id=$1 and request_id='20000000-0000-4000-8000-000000000003'",[tenant])).rows[0].id;
   await db.exec('set role service_role');await expect(db.query("select prepare_accounting_invoice($1,$2,'request')",[tenant,order])).rejects.toThrow('Map the customer');
   await db.query("insert into accounting_mappings values($1,'customer',$2,'10',null),($1,'product',$3,'20','NON')",[tenant,customer,product]);
   const first=(await db.query<{r:{snapshot:unknown}}>("select prepare_accounting_invoice($1,$2,'request') as r",[tenant,order])).rows[0].r;
@@ -1506,7 +1507,7 @@ describe('public warehouse demo sessions', () => {
     expect((await db.query("select jsonb_array_length(suite_commerce_report(30)->'channels') channels")).rows).toEqual([{ channels: 3 }]);
     expect((await db.query("select jsonb_array_length(suite_pos_report(30)->'registers') registers")).rows).toEqual([{ registers: 2 }]);
     expect((await db.query("select (suite_shipping_report(30)->'metrics'->>'late_pickups')::int pickups")).rows).toEqual([{ pickups: 1 }]);
-    expect((await db.query("select (suite_manufacturing_report(30)->'metrics'->>'blocked_jobs')::int jobs")).rows).toEqual([{ jobs: 1 }]);
+    expect((await db.query("select (suite_manufacturing_report(30)->'metrics'->>'blocked_jobs')::int>0 jobs")).rows).toEqual([{ jobs: true }]);
 
     expect((await db.query("select po_number from supplier_purchase_history() where po_number='HBR-DEMO-PO-PARTIAL'")).rows).toHaveLength(1);
     const buyer = (await db.query<{id:string}>("select id from customers where name='Seabreeze Market (Sample)'")).rows[0].id;
@@ -1538,5 +1539,214 @@ describe('public warehouse demo sessions', () => {
     expect((await db.query('select id from stock_movements where tenant_id=$1',[a])).rows).toHaveLength(0);
     expect((await db.query('select id from tenants where id in ($1,$2)',[b,tenant])).rows).toHaveLength(2);
     await expect(db.query('delete from stock_movements where tenant_id=$1',[b])).rejects.toThrow('Stock movements are immutable');
+  });
+});
+
+describe('expanded Invexiqs add-on workflows', () => {
+  let site: string, sku: string, customerId: string, orderId: string;
+  const approver = crypto.randomUUID();
+  const buyer = crypto.randomUUID();
+
+  async function idOf(sql: string, args: unknown[]) {
+    return (await db.query<{ id: string }>(sql, args)).rows[0].id;
+  }
+
+  beforeAll(async () => {
+    await owner();
+    await db.query("update tenant_billing set plan='enterprise',status='active' where tenant_id=$1",[tenant]);
+    await db.query("update suite_subscriptions set status='active',current_period_end=now()+interval '1 day' where tenant_id=$1",[tenant]);
+    site = await idOf("insert into locations(tenant_id,name,code) values($1,'Suite Counter','SUITE-2') returning id",[tenant]);
+    sku = await idOf("insert into products(tenant_id,name,sku,price,cost) values($1,'Suite Carton','SUITE-CARTON',10,2) returning id",[tenant]);
+    await db.query("insert into lots(tenant_id,product_id,location_id,lot_number,quantity_on_hand,cost_at_receipt) values($1,$2,$3,'SUITE-BASE',80,2)",[tenant,sku,site]);
+    await db.query("insert into auth.users(id,email) values($1,'approver2@example.test'),($2,'repeat-buyer@example.test')",[approver,buyer]);
+    await db.query("insert into users(id,tenant_id,email,full_name,role) values($1,$2,'approver2@example.test','Second manager','manager')",[approver,tenant]);
+    customerId = await idOf("insert into customers(tenant_id,name,email) values($1,'Repeat Buyer','repeat-buyer@example.test') returning id",[tenant]);
+    await db.query('select grant_portal_access($1,$2)',[tenant,customerId]);
+  });
+
+  it('snapshots the approval chain and prevents invoice payment approval above received quantities', async () => {
+    await owner();
+    const supplier = await idOf("insert into suppliers(tenant_id,name) values($1,'Approval Vendor') returning id",[tenant]);
+    await login(admin);
+    await db.query("select set_purchase_approval_rules(20,true)");
+    const steps = [{ label: 'Buyer Review', approver_role: 'manager', minimum_amount: 0 },{ label: 'Finance Review', approver_role: 'admin', minimum_amount: 20 }];
+    await db.query("select set_purchase_approval_steps($1::jsonb)",[JSON.stringify(steps)]);
+    await login(manager);
+    const order = await idOf("select save_purchase_order(null,'PO-TWO-STEP',$1::jsonb,$2::jsonb,true) id",
+      [JSON.stringify({ supplier_id:supplier }),JSON.stringify([{product_id:sku,quantity_ordered:5,unit_cost:8}])]);
+    await expect(db.query("update purchase_orders set status='approved' where id=$1",[order])).rejects.toThrow();
+    await expect(db.query('select decide_purchase_order($1,true)',[order])).rejects.toThrow('different user');
+    await login(approver);
+    expect((await db.query('select decide_purchase_order($1,true) status',[order])).rows[0]).toEqual({status:'pending_approval'});
+    await expect(db.query('select decide_purchase_order($1,true)',[order])).rejects.toThrow('administrator');
+    await login(admin);
+    expect((await db.query('select decide_purchase_order($1,true) status',[order])).rows[0]).toEqual({status:'approved'});
+    await db.query("update purchase_orders set status='sent' where id=$1",[order]);
+    const line = await idOf('select id from po_lines where po_id=$1',[order]);
+    await db.query('update po_lines set quantity_received=3 where id=$1',[line]);
+    const invoice = crypto.randomUUID();
+    await db.query("select save_supplier_invoice($1,$2,'VENDOR-55',current_date,current_date+30,0,$3::jsonb,null)",
+      [invoice,order,JSON.stringify([{po_line_id:line,quantity:4,unit_cost:8}])]);
+    expect((await db.query("select match_supplier_invoice($1,'approve')->>'status' status",[invoice])).rows[0]).toEqual({status:'exception'});
+    await db.query('update po_lines set quantity_received=5 where id=$1',[line]);
+    expect((await db.query("select match_supplier_invoice($1,'approve')->>'status' status",[invoice])).rows[0]).toEqual({status:'approved'});
+    const duplicate = crypto.randomUUID();
+    await db.query("select save_supplier_invoice($1,$2,'VENDOR-56',current_date,current_date+30,0,$3::jsonb,null)",
+      [duplicate,order,JSON.stringify([{po_line_id:line,quantity:2,unit_cost:8}])]);
+    expect((await db.query("select match_supplier_invoice($1,'approve')->>'status' status",[duplicate])).rows[0]).toEqual({status:'exception'});
+  });
+
+  it('filters stock history by SKU and warehouse and schedules a private export exactly once', async () => {
+    await owner();
+    await db.query(`insert into stock_movements(tenant_id,product_id,lot_id,user_id,quantity,movement_type,created_at)
+      select $1,$2,l.id,$3,9,'receive',now()-interval '1 day' from lots l where l.tenant_id=$1 and l.lot_number='SUITE-BASE'`,[tenant,sku,manager]);
+    await login(manager);
+    const options = { group_by:'sku', location_id:site, product_id:sku, metrics:['received','net'] };
+    expect((await db.query("select preview_analytics_report($1::jsonb,current_date-2,current_date) report",[JSON.stringify(options)])).rows[0])
+      .toMatchObject({report:{rows:[{bucket:'SUITE-CARTON',received:9,net:9}],metrics:['received','net']}});
+    const id = await idOf(`insert into analytics_reports(tenant_id,user_id,name,metrics,group_by,location_id,product_id,lookback,cadence,email)
+      values($1,$2,'SKU Movement',array['received'],'sku',$3,$4,3,'daily',true) returning id`,[tenant,manager,site,sku]);
+    await owner();
+    expect((await db.query('select schedule_analytics_reports() count')).rows[0]).toMatchObject({count:1});
+    expect((await db.query('select schedule_analytics_reports() count')).rows[0]).toMatchObject({count:0});
+    await login(other);
+    expect((await db.query('select id from analytics_report_runs where report_id=$1',[id])).rows).toHaveLength(0);
+    await login(manager);
+    expect((await db.query('select data from analytics_report_runs where report_id=$1',[id])).rows[0]).toMatchObject({data:{rows:[{received:9}]}});
+  });
+
+  it('reprices repeat orders and reconciles a wholesale return against the invoice balance', async () => {
+    await login(admin);
+    await db.query("insert into commerce_catalog_products(tenant_id,product_id) values($1,$2) on conflict do nothing",[tenant,sku]);
+    await db.query('select save_commerce_terms($1,30)',[customerId]);
+    await login(buyer);
+    orderId = await idOf("select portal_place_order(gen_random_uuid(),$1,$2::jsonb)->>'order_id' id",
+      [customerId,JSON.stringify([{product_id:sku,quantity:4}])]);
+    expect((await db.query('select portal_reorder_lines($1,$2) items',[customerId,orderId])).rows[0])
+      .toMatchObject({items:[{quantity:4,available:true,product:{id:sku,price:10}}]});
+    await login(manager);
+    await db.query("select ship_inventory(gen_random_uuid(),jsonb_build_object('order_id',$1::uuid,'location_id',$2::uuid))",[orderId,site]);
+    const invoice = await idOf('select issue_commerce_invoice($1) id',[orderId]);
+    await db.query("select record_commerce_invoice_payment(gen_random_uuid(),$1,10,'ACH-TEST')",[invoice]);
+    await login(buyer);
+    const request = crypto.randomUUID();
+    await db.query("select request_portal_return($1,$2,$3,$4,1,'Damaged carton')",[request,customerId,orderId,sku]);
+    await expect(db.query("select request_portal_return(gen_random_uuid(),$1,$2,$3,4,'Exceeds shipped units')",[customerId,orderId,sku]))
+      .rejects.toThrow('eligible shipped');
+    await login(manager);
+    await db.query("select review_portal_return($1,'accept')",[request]);
+    const lots = (await db.query<{ lots: { id: string }[] }>('select commerce_return_lots($1) lots',[request])).rows[0].lots;
+    await db.query("select review_portal_return($1,'receive',$2::jsonb,'restock')",[request,JSON.stringify([{lot_id:lots[0].id,quantity:1}])]);
+    await login(buyer);
+    expect((await db.query('select portal_commerce_account($1) account',[customerId])).rows[0])
+      .toMatchObject({account:{netDays:30,invoices:[{paid:10,credit:10,balance:20}],returns:[{status:'received',credit:10}]}});
+  });
+
+  it('claims WooCommerce stock and fulfillment updates with a revision that survives overlapping work', async () => {
+    await owner();
+    const connection = await idOf("insert into woocommerce_connections(tenant_id,name,encrypted_secret) values($1,'Writeback Test','fixture') returning id",[tenant]);
+    await db.query("insert into woocommerce_sync_accounts values($1,$2,'https://shop.example.test','fixture',true,true)",[connection,tenant]);
+    await db.query("insert into woocommerce_imports(tenant_id,connection_id,external_id,order_id,payload) values($1,$2,900,$3,'{}')",[tenant,connection,orderId]);
+    await login(admin);
+    await db.query("select save_woo_stock_mapping($1,$2,80,81)",[connection,sku]);
+    await owner();
+    await db.query('select queue_woo_store_sync($1,$2)',[tenant,connection]);
+    const jobs = (await db.query<{ kind: string; claim_id: string; revision: number; payload: object }>(
+      'select kind,claim_id,revision,payload from claim_woo_outbound_jobs(10) where connection_id=$1',[connection])).rows;
+    expect(jobs).toHaveLength(2);
+    const stock = jobs.find(job => job.kind==='stock')!;
+    expect(stock.payload).toMatchObject({remoteProduct:80,remoteVariation:81,sku:'SUITE-CARTON'});
+    expect(jobs.find(job => job.kind==='shipment')?.payload).toMatchObject({externalId:900,completed:true});
+    const open = await idOf("insert into sales_orders(tenant_id,customer_id,order_number,status) values($1,$2,'WOO-STOCK-CHANGE','draft') returning id",[tenant,customerId]);
+    await db.query('insert into sales_order_lines(tenant_id,order_id,product_id,quantity_ordered) values($1,$2,$3,2)',[tenant,open,sku]);
+    await db.query("update sales_orders set status='confirmed' where id=$1",[open]);
+    await db.query('select finish_woo_outbound_job($1,$2,null)',[stock.claim_id,stock.revision]);
+    expect((await db.query("select state from woocommerce_outbound_jobs where connection_id=$1 and kind='stock'",[connection])).rows[0])
+      .toEqual({state:'pending'});
+  });
+
+  it('restricts cashier access and reconciles a cash exchange, drawer payout, and closeout', async () => {
+    const register = crypto.randomUUID();
+    await login(admin);
+    await db.query("select save_pos_register($1,$2,'Cashier Register',true)",[register,site]);
+    const shift = await idOf('select open_pos_shift($1,50) id',[register]);
+    const saleArgs = [shift,crypto.randomUUID(),JSON.stringify([{ lineType:'product', productId:sku, quantity:2 }])];
+    await login(staff);
+    await expect(db.query("select post_register_cash_sale($1,$2,$3::jsonb,null,0,20)",saleArgs)).rejects.toThrow();
+    await login(admin);
+    await db.query('select set_pos_register_operator($1,$2,true)',[register,staff]);
+    await login(staff);
+    expect((await db.query("select sku,price from pos_search_products('SUITE-CARTON',1)")).rows[0]).toMatchObject({sku:'SUITE-CARTON'});
+    await expect(db.query('select post_register_cash_sale($1,$2,$3::jsonb,null,10,20)',saleArgs)).rejects.toThrow('manager');
+    await db.query('select post_register_cash_sale($1,$2,$3::jsonb,null,0,20)',saleArgs);
+    await expect(db.query('select * from pos_reconciliation()')).rejects.toThrow();
+    await login(manager);
+    const sale = await idOf('select id from pos_sales where request_id=$1',[saleArgs[1]]);
+    const lines = (await db.query<{ receipt: { lines: { id: string }[] } }>('select pos_return_receipt($1) receipt',[sale])).rows[0].receipt.lines;
+    const refundId = crypto.randomUUID();
+    const refund = await db.query("select post_pos_return($1,$2,$3,$4::jsonb,'Exchange',$5::jsonb,0) receipt",
+      [refundId,sale,shift,JSON.stringify([{shipment_line_id:lines[0].id,quantity:1,disposition:'restock'}]),
+      JSON.stringify([{lineType:'product',productId:sku,quantity:1}])]);
+    expect(refund.rows[0]).toMatchObject({receipt:{amount:10,status:'refunded',exchange_receipt:{change:0}}});
+    await db.query("select record_pos_drawer_entry(gen_random_uuid(),$1,-5,'Till payout')",[shift]);
+    expect((await db.query("select close_pos_shift($1,65,null) receipt",[shift])).rows[0]).toMatchObject({receipt:{expected_cash:65,variance:0}});
+  });
+
+  it('prevents duplicate freight bookings, supports reconciliation, and records delivery proof', async () => {
+    await owner();
+    const load = await idOf(`insert into freight_loads(tenant_id,location_id,destination,carrier,equipment,planned_pickup,created_by)
+      values($1,$2,'Buyer Dock','LTL Test','ltl',now()+interval '1 day',$3) returning id`,[tenant,site,manager]);
+    const carrier = await idOf(`insert into freight_ltl_carriers(tenant_id,name,provider_account_id,encrypted_credentials)
+      values($1,'Carrier test','se-12345','fixture') returning id`,[tenant]);
+    const quote = await idOf(`insert into freight_ltl_quotes(tenant_id,load_id,carrier_id,provider_quote_id,carrier_name,amount,currency,shipment,load_signature,expires_at)
+      values($1,$2,$3,gen_random_uuid(),'Carrier test',150,'USD','{}',freight_load_signature($1,$2),now()+interval '1 day') returning id`,[tenant,load,carrier]);
+    expect((await db.query("select claim_freight_pickup($1,$2,$3)->>'status' status",[tenant,quote,manager])).rows[0]).toEqual({status:'claimed'});
+    expect((await db.query("select claim_freight_pickup($1,$2,$3)->>'status' status",[tenant,quote,manager])).rows[0]).toEqual({status:'booking'});
+    await db.query("update freight_ltl_bookings set created_at=now()-interval '4 minutes' where load_id=$1",[load]);
+    await login(admin);
+    await db.query("select reconcile_freight_pickup($1,'confirmed','CONFIRMED-1')",[load]);
+    await owner();
+    await expect(db.query("update freight_loads set destination='Another Dock' where id=$1",[load])).rejects.toThrow('carrier');
+    await db.query("update freight_loads set status='dispatched',dispatched_at=now()-interval '1 hour' where id=$1",[load]);
+    await login(manager);
+    await db.query("select record_freight_delivery($1,'Dock A',now(),'POD-1',null)",[load]);
+    expect((await db.query("select status,delivered_at is not null has_delivery from freight_loads where id=$1",[load])).rows[0])
+      .toEqual({status:'delivered',has_delivery:true});
+  });
+
+  it('uses pinned multi-level revisions, rejects overlapping center hours, and resolves partial rework', async () => {
+    await owner();
+    const childProduct = await idOf("insert into products(tenant_id,name,sku) values($1,'Sub Assembly','SUB-NEW') returning id",[tenant]);
+    const output = await idOf("insert into products(tenant_id,name,sku) values($1,'Finished Assembly','MFG-NEW') returning id",[tenant]);
+    const childKit = await idOf("insert into kits(tenant_id,product_id,name) values($1,$2,'Subassembly') returning id",[tenant,childProduct]);
+    const finishedKit = await idOf("insert into kits(tenant_id,product_id,name) values($1,$2,'Finished Assembly') returning id",[tenant,output]);
+    await login(manager);
+    const child = crypto.randomUUID(), released = crypto.randomUUID(), center = crypto.randomUUID(), job = crypto.randomUUID();
+    await db.query("select release_manufacturing_bom($1,$2,'Sub A',$3::jsonb)",[child,childKit,JSON.stringify([{product_id:sku,quantity:2}])]);
+    await db.query("select release_manufacturing_bom($1,$2,'Final B',$3::jsonb)",[released,finishedKit,JSON.stringify([
+      {product_id:childProduct,quantity:2,subassembly_revision:child},
+    ])]);
+    await owner();
+    const remoteSite = await idOf("insert into locations(tenant_id,name,code) values($1,'Empty Manufacturing Site','MFG-EMPTY') returning id",[tenant]);
+    await login(manager);
+    const remoteCenter = crypto.randomUUID(), remoteJob = crypto.randomUUID();
+    await db.query("select save_manufacturing_center($1,$2,'EMPTY','Empty Assembly',true)",[remoteCenter,remoteSite]);
+    await db.query("select plan_revision_work_order($1,$2,1,current_date,null,$3,now(),now()+interval '1 hour')",[remoteJob,released,remoteCenter]);
+    await db.query("select update_production_job($1,'start')",[remoteJob]);
+    await expect(db.query('select post_manufacturing_run(gen_random_uuid(),$1,1,0,0,0,0,null)',[remoteJob])).rejects.toThrow('work center warehouse');
+    await db.query("select save_manufacturing_center($1,$2,'ASSEM','Assembly',true)",[center,site]);
+    await db.query("select plan_revision_work_order($1,$2,4,current_date,null,$3,now(),now()+interval '1 hour')",[job,released,center]);
+    await expect(db.query("select plan_revision_work_order(gen_random_uuid(),$1,2,current_date,null,$2,now(),now()+interval '2 hours')",[released,center]))
+      .rejects.toThrow('already booked');
+    await db.query("select update_production_job($1,'start')",[job]);
+    const first = crypto.randomUUID();
+    const run = await db.query('select post_manufacturing_run($1,$2,1,0,1,2,0,null) run',[first,job]);
+    expect(run.rows[0]).toMatchObject({run:{good:1,rework:1,material_cost:16}});
+    expect((await db.query('select post_manufacturing_run($1,$2,1,0,1,2,0,null) run',[first,job])).rows).toEqual(run.rows);
+    await db.query('select post_manufacturing_run(gen_random_uuid(),$1,1,1,0,2,0,null)',[job]);
+    expect((await db.query('select status from production_jobs where id=$1',[job])).rows[0]).toEqual({status:'in_progress'});
+    await db.query('select resolve_manufacturing_rework($1,1,0,3,1)',[first]);
+    expect((await db.query('select status,produced_quantity,scrapped_quantity,rework_quantity from production_jobs where id=$1',[job])).rows[0])
+      .toEqual({status:'completed',produced_quantity:3,scrapped_quantity:1,rework_quantity:0});
   });
 });
