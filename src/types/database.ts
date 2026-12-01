@@ -388,6 +388,7 @@ export interface POLine {
   quantity_ordered: number;
   quantity_received: number;
   unit_cost: number;
+  package_snapshot?: { conversion_id: string; unit: string; quantity: number; factor: number; stock_quantity: number } | null;
   notes: string | null;
   created_at: string;
   product?: Product;

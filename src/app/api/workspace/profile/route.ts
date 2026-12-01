@@ -30,6 +30,7 @@ export async function GET() {
     return respond({
       email,
       demoExpiresAt,
+      academyPractice: Boolean(demoExpiresAt && user.app_metadata?.invexiqs_academy === true),
       user: profile,
       tenant: tenant ? {
         name: tenant.name,

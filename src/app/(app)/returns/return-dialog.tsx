@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { PackQuantity, type AppliedPackage } from '@/components/workspace/pack-quantity';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -36,6 +37,7 @@ interface ReturnLineInput {
   product_id: string;
   lot_id: string;
   quantity: number;
+  package?: AppliedPackage;
   disposition: ReturnDisposition | '';
   reason: string;
 }
@@ -111,7 +113,8 @@ export function ReturnDialog({ open, onOpenChange, onSaved }: Props) {
 
   function updateLine(index: number, updates: Partial<ReturnLineInput>) {
     setLines((prev) =>
-      prev.map((line, i) => (i === index ? { ...line, ...updates } : line))
+      prev.map((line, i) => i === index ? { ...line, ...updates,
+        package: updates.quantity !== undefined || updates.product_id !== undefined ? updates.package : line.package } : line)
     );
   }
 
@@ -332,6 +335,9 @@ export function ReturnDialog({ open, onOpenChange, onSaved }: Props) {
                         updateLine(index, { quantity: parseInt(e.target.value) || 1 })
                       }
                     />
+                    {tenantId && line.product_id && <PackQuantity key={line.product_id} tenantId={tenantId} productId={line.product_id}
+                      usage={returnType === 'supplier_rma' ? 'purchase' : 'ship'} onApply={(quantity,packaging) =>
+                        updateLine(index,{quantity,package:packaging})} />}
                   </div>
                 </div>
 

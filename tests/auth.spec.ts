@@ -8,6 +8,7 @@ test('landing page loads', async ({ page }) => {
 test('login page loads', async ({ page }) => {
   await page.goto('/auth/login');
   await expect(page.locator('input[type="email"]')).toBeVisible();
+  await expect(page.locator('form').filter({ has: page.locator('input[type="email"]') })).toHaveAttribute('method', 'post');
   await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
 });
 

@@ -2,6 +2,7 @@
 
 import { InboundNoticePanel, type InboundNotice } from './inbound-notice';
 import Link from 'next/link';
+import { PackQuantity, type AppliedPackage } from '@/components/workspace/pack-quantity';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -43,6 +44,8 @@ interface ReceiveLine {
   lot_number: string;
   expiration_date: string;
   unit_cost: number;
+  ordered_package?: POLine['package_snapshot'];
+  package?: AppliedPackage;
 }
 
 interface Discrepancy {
@@ -153,6 +156,7 @@ export function ReceivePODialog({ open, onOpenChange, po, onSaved }: Props) {
         product_name: line.product?.name || 'Unknown',
         sku: line.product?.sku || '',
         quantity_ordered: line.quantity_ordered,
+        ordered_package: line.package_snapshot,
         quantity_previously_received: previouslyReceived,
         remaining,
         quantity_to_receive: 0,
@@ -173,6 +177,7 @@ export function ReceivePODialog({ open, onOpenChange, po, onSaved }: Props) {
     setLines((prev) => {
       const next = [...prev];
       next[index] = { ...next[index], [field]: value };
+      if (field === 'quantity_to_receive') next[index].package = undefined;
       return next;
     });
   }
@@ -194,7 +199,7 @@ export function ReceivePODialog({ open, onOpenChange, po, onSaved }: Props) {
       return;
     }
     setLines(current => current.map(line => line.po_line_id === match.po_line_id ? {
-      ...line, quantity_to_receive: line.quantity_to_receive + 1,
+      ...line, quantity_to_receive: line.quantity_to_receive + 1, package: undefined,
       lot_number: fields.LOT || line.lot_number, expiration_date: fields.EXP || line.expiration_date,
     } : line));
     setScanMessage(`Counted 1 usable unit of ${sku}. Move damaged units to the damaged quantity before posting.`);
@@ -389,6 +394,9 @@ export function ReceivePODialog({ open, onOpenChange, po, onSaved }: Props) {
                   <div>
                     <span className="text-muted-foreground">Remaining:</span>{' '}
                     <span className="font-medium">{line.remaining}</span>
+                    {line.ordered_package && <span className="ml-1 text-xs text-muted-foreground">
+                      ({(line.remaining/line.ordered_package.factor).toLocaleString(undefined,{maximumFractionDigits:4})} {line.ordered_package.unit} equivalent)
+                    </span>}
                   </div>
                 </div>
 
@@ -405,6 +413,10 @@ export function ReceivePODialog({ open, onOpenChange, po, onSaved }: Props) {
                           updateLine(index, 'quantity_to_receive', Number(e.target.value))
                         }
                       />
+                      {tenantId && <PackQuantity key={line.product_id} tenantId={tenantId} productId={line.product_id}
+                        usage="purchase" max={line.remaining-line.damaged_quantity} onApply={(quantity,packaging) =>
+                          setLines(current => current.map(row => row.po_line_id === line.po_line_id
+                            ? { ...row, quantity_to_receive: quantity, package: packaging } : row))} />}
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor={`damage-${line.po_line_id}`} className="text-xs">Damaged quantity</Label>

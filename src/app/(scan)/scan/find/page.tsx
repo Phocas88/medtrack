@@ -23,6 +23,7 @@ import type { Product } from "@/types/database";
 
 interface ProductLocation {
   product: Product;
+  packaging?: { name: string; stockUnits: number };
   bins: {
     bin_code: string;
     bin_type: string;
@@ -42,98 +43,106 @@ export default function FindItemPage() {
   const [result, setResult] = useState<ProductLocation | null>(null);
   const [notFound, setNotFound] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const lookupPending = useRef(false);
 
   const handleSearch = async () => {
     const value = query.trim();
-    if (!value || !tenantId) return;
+    if (!value || !tenantId || lookupPending.current) return;
+    lookupPending.current = true;
 
     setSearching(true);
     setResult(null);
     setNotFound(false);
 
-    const supabase = createClient();
+    try {
+      const supabase = createClient();
+      const exact = await supabase.rpc("resolve_warehouse_item_code", { p_code: value });
+      if (exact.error) throw exact.error;
+      const match = exact.data?.[0] as { product_id: string; packaging: string | null; stock_units: number } | undefined;
+      const catalog = () => supabase.from("staff_products").select("*").eq("tenant_id", tenantId).eq("is_archived", false);
+      const responses = match
+        ? [await catalog().eq("id", match.product_id).limit(1)]
+        : await Promise.all([
+          catalog().ilike("sku", `%${value}%`).order("sku").limit(1),
+          catalog().ilike("name", `%${value}%`).order("name").limit(1),
+        ]);
+      const product = responses.flatMap(response => response.data ?? [])[0] as Product | undefined;
+      if (!product) {
+        const failure = responses.find(response => response.error)?.error;
+        if (failure) throw failure;
+        setNotFound(true);
+        return;
+      }
 
-    // Search by SKU, name, or UPC
-    const { data: products } = await supabase
-      .from("staff_products")
-      .select("*")
-      .eq("tenant_id", tenantId)
-      .eq("is_archived", false)
-      .or(`sku.ilike.%${value}%,name.ilike.%${value}%`)
-      .limit(1);
+      // Get bin locations
+      const { data: binInv } = await supabase
+        .from("bin_inventory")
+        .select("quantity, bin:bins(bin_code, bin_type, zone:zones(name))")
+        .eq("tenant_id", tenantId)
+        .eq("product_id", product.id)
+        .gt("quantity", 0);
 
-    if (!products || products.length === 0) {
-      setNotFound(true);
+      const bins = (binInv || [])
+        .map((bi: Record<string, unknown>) => {
+          const bin = bi.bin as {
+            bin_code: string;
+            bin_type: string;
+            zone: { name: string } | null;
+          } | null;
+          return {
+            bin_code: bin?.bin_code || "?",
+            bin_type: bin?.bin_type || "pick",
+            zone: bin?.zone?.name || null,
+            quantity: bi.quantity as number,
+          };
+        })
+        .sort((a, b) => b.quantity - a.quantity);
+
+      // Get lot info
+      const { data: lots } = await supabase
+        .from("staff_lots")
+        .select("quantity_on_hand, expiration_date")
+        .eq("tenant_id", tenantId)
+        .eq("product_id", product.id)
+        .eq("status", "active")
+        .gt("quantity_on_hand", 0);
+
+      const totalStock = (lots || []).reduce((s, l) => s + l.quantity_on_hand, 0);
+      const expiringLots = (lots || [])
+        .filter((l) => l.expiration_date)
+        .sort(
+          (a, b) =>
+            new Date(a.expiration_date!).getTime() -
+            new Date(b.expiration_date!).getTime(),
+        );
+
+      // Check active promotions
+      const now = new Date().toISOString();
+      const { data: promos } = await supabase
+        .from("promotions")
+        .select("name, sale_price")
+        .eq("tenant_id", tenantId)
+        .eq("product_id", product.id)
+        .eq("status", "active")
+        .lte("start_date", now)
+        .gte("end_date", now)
+        .limit(1);
+
+      setResult({
+        product,
+        packaging: match?.packaging ? { name: match.packaging, stockUnits: Number(match.stock_units) } : undefined,
+        bins,
+        totalStock,
+        activeLots: (lots || []).length,
+        nearestExpiry: expiringLots[0]?.expiration_date || null,
+        activePromotion: promos && promos.length > 0 ? promos[0] : null,
+      });
+    } catch (error) {
+      toast.error(error && typeof error === "object" && "message" in error ? String(error.message) : "Could not look up the item. Try again.");
+    } finally {
+      lookupPending.current = false;
       setSearching(false);
-      toast.error("Product not found");
-      return;
     }
-
-    const product = products[0] as Product;
-
-    // Get bin locations
-    const { data: binInv } = await supabase
-      .from("bin_inventory")
-      .select("quantity, bin:bins(bin_code, bin_type, zone:zones(name))")
-      .eq("tenant_id", tenantId)
-      .eq("product_id", product.id)
-      .gt("quantity", 0);
-
-    const bins = (binInv || [])
-      .map((bi: Record<string, unknown>) => {
-        const bin = bi.bin as {
-          bin_code: string;
-          bin_type: string;
-          zone: { name: string } | null;
-        } | null;
-        return {
-          bin_code: bin?.bin_code || "?",
-          bin_type: bin?.bin_type || "pick",
-          zone: bin?.zone?.name || null,
-          quantity: bi.quantity as number,
-        };
-      })
-      .sort((a, b) => b.quantity - a.quantity);
-
-    // Get lot info
-    const { data: lots } = await supabase
-      .from("staff_lots")
-      .select("quantity_on_hand, expiration_date")
-      .eq("tenant_id", tenantId)
-      .eq("product_id", product.id)
-      .eq("status", "active")
-      .gt("quantity_on_hand", 0);
-
-    const totalStock = (lots || []).reduce((s, l) => s + l.quantity_on_hand, 0);
-    const expiringLots = (lots || [])
-      .filter((l) => l.expiration_date)
-      .sort(
-        (a, b) =>
-          new Date(a.expiration_date!).getTime() -
-          new Date(b.expiration_date!).getTime(),
-      );
-
-    // Check active promotions
-    const now = new Date().toISOString();
-    const { data: promos } = await supabase
-      .from("promotions")
-      .select("name, sale_price")
-      .eq("tenant_id", tenantId)
-      .eq("product_id", product.id)
-      .eq("status", "active")
-      .lte("start_date", now)
-      .gte("end_date", now)
-      .limit(1);
-
-    setResult({
-      product,
-      bins,
-      totalStock,
-      activeLots: (lots || []).length,
-      nearestExpiry: expiringLots[0]?.expiration_date || null,
-      activePromotion: promos && promos.length > 0 ? promos[0] : null,
-    });
-    setSearching(false);
   };
 
   return (
@@ -208,6 +217,7 @@ export default function FindItemPage() {
                     <p className="text-sm text-muted-foreground font-mono">
                       {result.product.sku}
                     </p>
+                    {result.packaging && <p className="text-xs font-medium">{result.packaging.name} · {result.packaging.stockUnits} stock units per pack</p>}
                     {result.product.category && (
                       <Badge variant="outline" className="text-xs">
                         {result.product.category}

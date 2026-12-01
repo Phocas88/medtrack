@@ -30,7 +30,7 @@ const schema = z.object({
   product_id: z.string().min(1, "Product is required"),
   lot_number: z.string().min(1, "Lot number is required"),
   expiration_date: z.string().optional(),
-  quantity: z.coerce.number().int().min(1, "Quantity must be at least 1"),
+  quantity: z.coerce.number().min(0.0001, "Enter a positive quantity"),
   supplier_id: z.string().optional(),
   cost_at_receipt: z.coerce.number().min(0),
   location: z.string().optional(),
@@ -46,7 +46,8 @@ export default function ReceivePage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [bins, setBins] = useState<{ id: string; bin_code: string; warehouse: string }[]>([]);
   const [pack, setPack] = useState('');
-  const [packData, setPackData] = useState<{ product: string; units: { id: string; uom_name: string; conversion_factor: number }[] }>();
+  const [costBasis, setCostBasis] = useState('stock');
+  const [packData, setPackData] = useState<{ product: string; units: { id: string; uom_name: string; conversion_factor: number; allow_fractional: boolean }[] }>();
   const [bin, setBin] = useState('');
   const [saving, setSaving] = useState(false);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
@@ -120,9 +121,9 @@ export default function ReceivePage() {
     setPack("");
     if (!tenantId || !selectedProductId) return;
     const controller = new AbortController();
-    void createClient().from("product_uom_conversions").select("id,uom_name,conversion_factor")
+    void createClient().from("product_uom_conversions").select("id,uom_name,conversion_factor,allow_fractional")
       .eq("tenant_id",tenantId).eq("product_id",selectedProductId).eq("is_orderable",true)
-      .order("uom_name").abortSignal(controller.signal).then(({ data }) => {
+      .gt("conversion_factor", 0).lt("conversion_factor", 100000000).order("uom_name").abortSignal(controller.signal).then(({ data }) => {
         if (!controller.signal.aborted) setPackData({ product: selectedProductId, units: data ?? [] });
       });
     return () => controller.abort();
@@ -133,16 +134,21 @@ export default function ReceivePage() {
 
   async function onSubmit(data: FormData) {
     if (!tenantId || !user) return;
+    if (!Number.isInteger(data.quantity) && !selectedPack?.allow_fractional) {
+      form.setError("quantity", { message: "Enter a whole quantity for the selected unit." });
+      return;
+    }
     setSaving(true);
     const supabase = createClient();
     const product = products.find((p) => p.id === data.product_id);
 
     const receipt = {
       ...data,
+      cost_basis: selectedPack ? costBasis : 'stock',
       supplier_id: data.supplier_id === "none" ? null : data.supplier_id,
       serial_numbers: (data.serial_numbers || "").split("\n").map(value => value.trim()).filter(Boolean),
     };
-    const { error } = selectedPack
+    const { data: posted, error } = selectedPack
       ? await supabase.rpc("receive_pack_units", { p_request: requestId, p_receipt: receipt, p_bin: bin || null,
         p_conversion: selectedPack.id, p_expected_factor: selectedPack.conversion_factor })
       : bin ? await supabase.rpc("receive_inventory_to_bin", { p_request_id: requestId, p_receipt: receipt, p_bin: bin })
@@ -162,8 +168,9 @@ export default function ReceivePage() {
       location: bins.find(item => item.id === bin)?.bin_code || data.location || null,
     });
 
-    toast.success(`Received ${data.quantity * (selectedPack?.conversion_factor ?? 1)} stock units of ${product?.name}`);
+    toast.success(`Received ${posted?.stock_quantity ?? data.quantity * (selectedPack?.conversion_factor ?? 1)} stock units of ${product?.name}`);
     setPack("");
+    setCostBasis('stock');
     form.reset();
     setSaving(false);
   }
@@ -288,15 +295,15 @@ export default function ReceivePage() {
 
               <div className="space-y-2">
                 <Label htmlFor="receipt-quantity">Quantity *</Label>
-                <Input id="receipt-quantity" type="number" {...form.register("quantity")} />
+                <Input id="receipt-quantity" type="number" step={selectedPack?.allow_fractional ? 0.0001 : 1} {...form.register("quantity")} />
                 {packOptions.length > 0 && <label className="block text-sm">Receiving unit
-                  <select value={selectedPack?.id ?? ""} onChange={event => setPack(event.target.value)}
+                  <select value={selectedPack?.id ?? ""} onChange={event => { setPack(event.target.value); setCostBasis('stock'); }}
                     className="mt-1 block w-full rounded border border-input bg-background p-2">
                     <option value="">Stock unit</option>
                     {packOptions.map(unit => <option key={unit.id} value={unit.id}>{unit.uom_name} · {unit.conversion_factor} stock units</option>)}
                   </select>
                 </label>}
-                {selectedPack && <p className="text-xs text-muted-foreground">{Number(form.watch("quantity")) * selectedPack.conversion_factor || 0} stock units will be posted. Enter cost per stock unit.</p>}
+                {selectedPack && <p className="text-xs text-muted-foreground">{Number(form.watch("quantity")) * selectedPack.conversion_factor || 0} stock units before validation.</p>}
                 {form.formState.errors.quantity && (
                   <p className="text-xs text-destructive">
                     {form.formState.errors.quantity.message}
@@ -325,12 +332,20 @@ export default function ReceivePage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Unit Cost ($)</Label>
+                <Label htmlFor="receipt-cost">Unit Cost ($)</Label>
                 <Input
+                  id="receipt-cost"
                   type="number"
-                  step="0.01"
+                  step="0.0001"
                   {...form.register("cost_at_receipt")}
                 />
+                {selectedPack && <label className="block text-sm">Cost per
+                  <select value={costBasis} onChange={event => setCostBasis(event.target.value)}
+                    className="mt-1 block w-full rounded border border-input bg-background p-2">
+                    <option value="stock">Stock unit</option>
+                    <option value="package">{selectedPack.uom_name}</option>
+                  </select>
+                </label>}
               </div>
 
               <div className="space-y-2">

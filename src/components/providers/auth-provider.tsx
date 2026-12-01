@@ -17,6 +17,7 @@ interface AuthContextValue {
   setTenantLogoUrl: (url: string | null) => void;
   accountEmail: string | null;
   demoExpiresAt: string | null;
+  academyPractice: boolean;
   role: UserRole | null;
   preset: TenantPreset;
   loading: boolean;
@@ -32,6 +33,7 @@ const AuthContext = createContext<AuthContextValue>({
   setTenantLogoUrl: () => {},
   accountEmail: null,
   demoExpiresAt: null,
+  academyPractice: false,
   role: null,
   preset: 'full',
   loading: true,
@@ -44,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [demoExpiresAt, setDemoExpiresAt] = useState<string | null>(null);
+  const [academyPractice, setAcademyPractice] = useState(false);
   const [tenantLogoUrl, setTenantLogoUrl] = useState<string | null>(null);
   const [tenantName, setTenantName] = useState<string | null>(null);
   const [enabledModules, setEnabledModules] = useState<EnabledModules>({});
@@ -64,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (current !== requestId) return;
         setAccountEmail(profile.email ?? null);
         setDemoExpiresAt(profile.demoExpiresAt ?? null);
+        setAcademyPractice(profile.academyPractice === true);
         if (!response.ok) {
           setUser(null);
           setTenantName(null);
@@ -103,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTenantLogoUrl(null);
         setAccountEmail(null);
         setDemoExpiresAt(null);
+        setAcademyPractice(false);
         setEnabledModules({});
         setPreset('full');
         setLoading(false);
@@ -137,6 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEnabledModules({});
     setPreset('full');
     setDemoExpiresAt(null);
+    setAcademyPractice(false);
     setAccountEmail(null);
     router.push('/auth/login');
     router.refresh();
@@ -152,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTenantLogoUrl,
         accountEmail,
         demoExpiresAt,
+        academyPractice,
         role: user?.role ?? null,
         preset,
         loading,

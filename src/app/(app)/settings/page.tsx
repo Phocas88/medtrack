@@ -1,5 +1,6 @@
 'use client';
 
+import { UpgradeLinks } from '@/components/workspace/upgrade-links';
 import { workspaceLogoUrl } from '@/lib/workspace-logo';
 import { useEffect, useState, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -394,6 +395,7 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Settings" description="Manage your organization settings and preferences" />
+      <UpgradeLinks />
 
       <Tabs defaultValue="general" className="space-y-6">
         <TabsList className="grid w-full grid-cols-6">

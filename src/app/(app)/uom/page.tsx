@@ -73,6 +73,9 @@ interface ProductUomConversion {
   uom_name: string
   conversion_factor: number
   barcode: string | null
+  sku_alias: string | null
+  package_price: number | null
+  allow_fractional: boolean
   is_default: boolean
   is_orderable: boolean
   is_sellable: boolean
@@ -109,6 +112,9 @@ const defaultUomForm: UomFormData = {
   uom_name: "",
   conversion_factor: 1,
   barcode: null,
+  sku_alias: null,
+  package_price: null,
+  allow_fractional: false,
   is_default: false,
   is_orderable: true,
   is_sellable: true,
@@ -257,6 +263,9 @@ export default function UomPage() {
       uom_name: conv.uom_name,
       conversion_factor: conv.conversion_factor,
       barcode: conv.barcode,
+      sku_alias: conv.sku_alias,
+      package_price: conv.package_price,
+      allow_fractional: conv.allow_fractional,
       is_default: conv.is_default,
       is_orderable: conv.is_orderable,
       is_sellable: conv.is_sellable,
@@ -889,6 +898,24 @@ export default function UomPage() {
                 placeholder="UPC/EAN for this UOM"
               />
             </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="package-alias">Package SKU alias</Label>
+                <Input id="package-alias" maxLength={100} value={uomForm.sku_alias ?? ""}
+                  onChange={event => setUomForm({ ...uomForm, sku_alias: event.target.value || null })} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="package-price">Package price reference</Label>
+                <Input id="package-price" type="number" min="0" step="0.0001" value={uomForm.package_price ?? ""}
+                  onChange={event => setUomForm({ ...uomForm, package_price: event.target.value === "" ? null : Number(event.target.value) })} />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={uomForm.allow_fractional}
+                onChange={event => setUomForm({ ...uomForm, allow_fractional: event.target.checked })} />
+              Allow fractional packs that resolve to whole stock units
+            </label>
 
             <Separator />
 

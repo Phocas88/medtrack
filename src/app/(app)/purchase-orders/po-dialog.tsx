@@ -36,6 +36,7 @@ const lineSchema = z.object({
   quantity_ordered: z.coerce.number().int().min(1, 'Qty must be at least 1'),
   unit_cost: z.coerce.number().min(0, 'Cost must be >= 0'),
   notes: z.string().optional(),
+  package: z.object({ conversion_id: z.string().uuid(), quantity: z.string(), factor: z.number().positive() }).optional(),
 });
 
 const schema = z.object({
@@ -122,6 +123,8 @@ export function PODialog({ open, onOpenChange, po, onSaved }: Props) {
               quantity_ordered: l.quantity_ordered,
               unit_cost: l.unit_cost,
               notes: l.notes || '',
+              package: l.package_snapshot ? { conversion_id: l.package_snapshot.conversion_id,
+                quantity: String(l.package_snapshot.quantity), factor: Number(l.package_snapshot.factor) } : undefined,
             }))
           : [{ product_id: '', quantity_ordered: 1, unit_cost: 0, notes: '' }],
       });
@@ -138,6 +141,7 @@ export function PODialog({ open, onOpenChange, po, onSaved }: Props) {
 
   function handleProductChange(index: number, productId: string) {
     form.setValue(`lines.${index}.product_id`, productId);
+    form.setValue(`lines.${index}.package`, undefined);
     const product = products.find((p) => p.id === productId);
     if (product) {
       form.setValue(`lines.${index}.unit_cost`, product.cost);
@@ -341,12 +345,18 @@ export function PODialog({ open, onOpenChange, po, onSaved }: Props) {
                     <Input
                       type="number"
                       min={1}
-                      {...form.register(`lines.${index}.quantity_ordered`)}
+                      {...form.register(`lines.${index}.quantity_ordered`, { onChange: () => form.setValue(`lines.${index}.package`, undefined) })}
                       disabled={!isEditable}
                     />
                     {isEditable && tenantId && watchLines[index]?.product_id && <PackQuantity
                       key={watchLines[index].product_id} tenantId={tenantId} productId={watchLines[index].product_id}
-                      usage="purchase" onApply={quantity => form.setValue(`lines.${index}.quantity_ordered`, quantity, { shouldDirty: true, shouldValidate: true })} />}
+                      usage="purchase" onApply={(quantity,packaging) => {
+                        form.setValue(`lines.${index}.quantity_ordered`, quantity, { shouldDirty: true, shouldValidate: true });
+                        form.setValue(`lines.${index}.package`, packaging, { shouldDirty: true });
+                      }} />}
+                    {watchLines[index]?.package && <p className="text-xs text-muted-foreground">
+                      {watchLines[index].package?.quantity} packs · {watchLines[index].package?.factor} stock units per pack
+                    </p>}
                   </div>
 
                   <div className="col-span-2 space-y-1">

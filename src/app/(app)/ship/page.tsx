@@ -39,7 +39,7 @@ import { ExpiryBadge } from "@/components/ui/expiry-badge";
 import { OrderReservation } from "./order-reservation";
 import { ShippingLabel } from "@/components/workspace/shipping-label";
 import { PalletLookup } from "./pallet-lookup";
-import { PackQuantity } from "@/components/workspace/pack-quantity";
+import { PackQuantity, type AppliedPackage } from "@/components/workspace/pack-quantity";
 import { PackingReview, type Carton } from "./packing-review";
 import { InvoiceButton } from "./invoice-button";
 import type { Customer, Product, Lot, SalesOrder } from "@/types/database";
@@ -50,6 +50,7 @@ interface OrderLine {
   product_id: string;
   quantity: number;
   unit_price: number;
+  package?: AppliedPackage;
 }
 
 interface ShippedOrder extends SalesOrder {
@@ -175,9 +176,11 @@ export default function ShipPage() {
     index: number,
     field: keyof OrderLine,
     value: string | number,
+    packaging?: AppliedPackage,
   ) {
     const updated = [...lines];
     (updated[index] as unknown as Record<string, unknown>)[field] = value;
+    if (field === "product_id" || field === "quantity") updated[index].package = packaging;
     if (field === "product_id") {
       const prod = products.find((p) => p.id === value);
       if (prod) updated[index].unit_price = prod.price;
@@ -296,9 +299,8 @@ export default function ShipPage() {
     setProcessing(true);
     const supabase = createClient();
 
-    const { data: posted, error } = await supabase.rpc(shouldUseSelectedQuantities(hasPartialQuantities) ? "ship_order_quantities" : "ship_inventory", {
-      p_request_id: requestId,
-      p_shipment: {
+    const partial = shouldUseSelectedQuantities(hasPartialQuantities);
+    const shipment = {
         order_id: selectedOrderId || null,
         customer_id: customerId,
         ship_date: shipDate,
@@ -306,7 +308,7 @@ export default function ShipPage() {
         tracking_number: buyCartonLabelsLater ? "" : trackingNumber.trim() || cartons[0]?.tracking.trim() || "",
         ...(cartons.length ? { cartons: cartons.map(({ number, tracking, scans, palletCode }) => ({ number, pallet_code: palletCode, tracking: buyCartonLabelsLater ? "" : tracking, scans, carrier_label_pending: buyCartonLabelsLater })) } : {}),
         lines: shipmentLines,
-        ...(shouldUseSelectedQuantities(hasPartialQuantities) ? {
+        ...(partial ? {
           order_quantities: Object.fromEntries(shipmentLines.map(line => [line.id, line.quantity])),
         } : {}),
         serial_numbers: Object.fromEntries(
@@ -318,8 +320,10 @@ export default function ShipPage() {
               .filter(Boolean),
           ]),
         ),
-      },
-    });
+    };
+    const { data: posted, error } = shipmentLines.some(line => line.package)
+      ? await supabase.rpc("ship_with_packages", { p_request: requestId, p_shipment: shipment, p_partial: partial })
+      : await supabase.rpc(partial ? "ship_order_quantities" : "ship_inventory", { p_request_id: requestId, p_shipment: shipment });
     if (error) {
       toast.error(error.message);
       setProcessing(false);
@@ -528,7 +532,7 @@ export default function ShipPage() {
                         />
                         {tenantId && line.product_id && !processing && <PackQuantity
                           key={line.product_id} tenantId={tenantId} productId={line.product_id}
-                          usage="ship" max={line.openQuantity} onApply={quantity => updateLine(i, "quantity", quantity)} />}
+                          usage="ship" max={line.openQuantity} onApply={(quantity, packaging) => updateLine(i, "quantity", quantity, packaging)} />}
                       </TableCell>
                       <TableCell>
                         <Input

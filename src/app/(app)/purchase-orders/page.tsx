@@ -81,7 +81,7 @@ export default function PurchaseOrdersPage() {
 
     let query = supabase
       .from('purchase_orders')
-      .select('*, supplier:suppliers(name), lines:po_lines(id, product_id, quantity_ordered, quantity_received, unit_cost, notes, created_at, tenant_id, po_id)')
+      .select('*, supplier:suppliers(name), lines:po_lines(id, product_id, quantity_ordered, quantity_received, unit_cost, package_snapshot, notes, created_at, tenant_id, po_id)')
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: false });
 

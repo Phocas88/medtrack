@@ -66,7 +66,7 @@ export default function LoginPage() {
             Use your Invexiqs account to continue.
           </CardDescription>
         </CardHeader>
-        <form onSubmit={handleSubmit(onSubmit)}>
+        <form method="post" onSubmit={handleSubmit(onSubmit)}>
           <CardContent className="space-y-4">
             {serverError && (
               <div className="flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">

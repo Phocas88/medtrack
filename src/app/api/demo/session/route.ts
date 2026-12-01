@@ -27,6 +27,7 @@ export async function POST(request: Request) {
 
   const form = await request.formData().catch(() => null);
   const exiting = form?.get('intent') === 'exit';
+  const training = form?.get('intent') === 'training';
   const product = demoProduct(form?.get('product'));
   const destination = demoWorkspacePath(product);
 
@@ -45,7 +46,13 @@ export async function POST(request: Request) {
       return go('/');
     }
     const harborline = isHarborlineDemoAccount(user?.email);
-    if (user && !expiry && !harborline && form?.get('switch') !== 'demo') {
+    if (training) {
+      const eligibility = await client.rpc('academy_can_start');
+      if (!user || expiry || eligibility.error || eligibility.data !== true) {
+        return go('/academy-training?notice=unavailable');
+      }
+    }
+    if (!training && user && !expiry && !harborline && form?.get('switch') !== 'demo') {
       return go(demoNoticePath('signed-in', product));
     }
 
@@ -59,7 +66,7 @@ export async function POST(request: Request) {
     const password = randomBytes(32).toString('base64url') + 'Aa1!';
     const expiresAt = new Date(Date.now() + demoSessionDuration).toISOString();
     const { data, error } = await service.auth.admin.createUser({
-      email, password, email_confirm: true, app_metadata: { invexiqs_demo_until: expiresAt },
+      email, password, email_confirm: true, app_metadata: { invexiqs_demo_until: expiresAt, ...(training ? { invexiqs_academy: true } : {}) },
     });
     const demoUser = data.user;
     if (error || !demoUser) throw new HttpError(error?.status ?? 502, 'Could not initialize the demo identity.');
@@ -72,21 +79,31 @@ export async function POST(request: Request) {
     }
     if (workspace.error || !workspace.data) {
       await service.auth.admin.deleteUser(demoUser.id);
+      if (training) return go('/academy-training?notice=unavailable');
       if (workspace.error?.code === '53300') return go(demoNoticePath('busy', product));
       throw workspace.error ?? new Error('Demo workspace initialization did not return an ID.');
     }
 
+    if (training && user) {
+      const practice = await service.rpc('begin_academy_attempt', { p_member: user.id, p_sandbox_user: demoUser.id });
+      if (practice.error || !practice.data) {
+        await endDemoWorkspace(demoUser.id);
+        return go('/academy-training?notice=unavailable');
+      }
+    }
     const { error: signInError } = await client.auth.signInWithPassword({ email, password });
     if (signInError) {
       await endDemoWorkspace(demoUser.id);
       throw signInError;
     }
     if (user && expiry) after(() => endDemoWorkspace(user.id));
+    if (training) return go('/academy-training');
     const visit = form?.get('traffic_visit');
     after(() => recordTrafficConversion(request, 'demo', product ? `/suite/${product}` : '/demo', typeof visit === 'string' ? visit : null));
     return go(harborline && !product ? '/harborline-demo' : destination);
   } catch (error) {
     if (exiting) return go('/');
+    if (training) return go('/academy-training?notice=unavailable');
     if (error instanceof HttpError && error.status === 429) return go(demoNoticePath('busy', product));
     const code = typeof error === 'object' && error && 'code' in error ? error.code : undefined;
     console.error('Public demo session creation failed', code);

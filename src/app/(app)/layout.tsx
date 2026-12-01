@@ -79,8 +79,8 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
 }
 
 function LiveDemoBanner() {
-  const { demoExpiresAt } = useAuth();
-  return demoExpiresAt ? <DemoWorkspaceBanner showWorkflows /> : null;
+  const { demoExpiresAt, academyPractice } = useAuth();
+  return demoExpiresAt ? <DemoWorkspaceBanner showWorkflows academyPractice={academyPractice} /> : null;
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {

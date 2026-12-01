@@ -16,6 +16,10 @@ export type SetupRow = {
   quantity?: number;
   lot?: string;
   expiration?: string;
+  unit?: string;
+  entered_quantity?: string;
+  factor?: string;
+  source_cost?: string;
 };
 
 const contactColumns = { required: ['name'], optional: ['contact_name', 'email', 'phone', 'address'] };
@@ -31,6 +35,11 @@ export const setupColumns = {
   opening: { required: ['sku', 'bin', 'quantity'], optional: ['lot', 'expiration'] },
 };
 
+export function migrationColumns(kind: SetupImportKind) {
+  const columns = setupColumns[kind];
+  return kind === 'opening' ? { ...columns, optional: [...columns.optional, 'unit', 'factor', 'source_cost'] } : columns;
+}
+
 const normalizeHeading = (heading: string) => heading.trim().toLowerCase();
 
 export function setupCsvHeaders(text: string) {
@@ -38,12 +47,12 @@ export function setupCsvHeaders(text: string) {
     .data[0]?.map(normalizeHeading) ?? [];
 }
 
-export function parseSetupCsv(text: string, kind: SetupImportKind, mapping: Record<string, string> = {}) {
+export function parseSetupCsv(text: string, kind: SetupImportKind, mapping: Record<string, string> = {}, staged = false) {
   const parsed = Papa.parse<Record<string, string>>(text, {
     header: true, skipEmptyLines: 'greedy', transformHeader: normalizeHeading,
   });
   const errors = parsed.errors.map(error => `Row ${(error.row ?? 0) + 2}: ${error.message}`);
-  const { required, optional } = setupColumns[kind];
+  const { required, optional } = staged ? migrationColumns(kind) : setupColumns[kind];
   const columns = [...required, ...optional].map(field => [field, mapping[field] ?? field] as const);
   const headers = setupCsvHeaders(text);
   if (headers.some((header, index) => header && headers.indexOf(header) !== index)) {
@@ -102,16 +111,25 @@ export function parseSetupCsv(text: string, kind: SetupImportKind, mapping: Reco
     }
     const quantity = Number(values.quantity);
     if (!values.bin) errors.push(`Row ${row}: enter a bin code.`);
-    if (!/^\d+$/.test(values.quantity ?? '') || quantity <= 0 || quantity > 2147483647) {
+    if (staged && values.unit) {
+      if (!/^\d{1,10}(\.\d{1,4})?$/.test(values.quantity ?? '') || quantity <= 0)
+        errors.push(`Row ${row}: enter a positive package quantity with up to four decimals.`);
+      if (values.unit.length > 40 || !/^\d{1,8}(\.\d{1,4})?$/.test(values.factor ?? '') || Number(values.factor) <= 0)
+        errors.push(`Row ${row}: provide the package name and its stock units per pack.`);
+    } else if (!/^\d+$/.test(values.quantity ?? '') || quantity <= 0 || quantity > 2147483647) {
       errors.push(`Row ${row}: enter a positive whole quantity.`);
     }
+    if (values.factor && !values.unit) errors.push(`Row ${row}: enter the unit for this factor.`);
+    if (values.source_cost && !/^\d{1,8}(\.\d{1,4})?$/.test(values.source_cost))
+      errors.push(`Row ${row}: enter a nonnegative source unit cost with up to four decimals.`);
     const expiration = values.expiration;
     if (expiration) {
       const date = new Date(expiration);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(expiration) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== expiration)
         errors.push(`Row ${row}: use a valid expiration date in YYYY-MM-DD format.`);
     }
-    return { sku, bin: values.bin ?? '', quantity, lot: values.lot || '', expiration: expiration || '' };
+    return { sku, bin: values.bin ?? '', quantity, lot: values.lot || '', expiration: expiration || '',
+      ...(staged ? { unit: values.unit, factor: values.factor, entered_quantity: values.quantity, source_cost: values.source_cost } : {}) };
   });
   return { rows, errors };
 }
